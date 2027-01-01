@@ -8,6 +8,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import {
   Crown,
+  Coins,
   LogOut,
   Lock,
   LockOpen,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 import {
   avatars,
+  frames,
   canStart,
   turn,
   reactions,
@@ -40,6 +42,29 @@ import "./table.css";
 type Props = { room: Room; leave: () => void; beep: (kind: string) => void };
 const label = (c: number) => ranks[Math.floor(c / 4)] + suits[c % 4];
 const signed = (x: number) => (x > 0 ? "+" + x : x);
+function Smash({ cut }: { cut: NonNullable<State["cut"]> }) {
+  const [visible, setVisible] = useState(() => Date.now() - cut.at < 2100);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(false), 2100);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="smash" role="status">
+      <div className="burst" />
+      <div className="bonk">🔨</div>
+      <div className="flying">
+        {cut.label.startsWith("Chặt heo") ? "🐷" : "😵"}
+      </div>
+      <div className="comic">
+        <strong>{cut.label.split(" · ")[0]}!</strong>
+        <span>
+          {cut.from} ⚡ {cut.to} · {cut.label.split(" · ")[1]}
+        </span>
+      </div>
+    </div>
+  );
+}
 function Face({ c }: { c: number }) {
   const glyph = suits[c % 4];
   return (
@@ -135,7 +160,9 @@ function Lobby({ r }: { r: Room }) {
         </div>
         {s.players.map((p) => (
           <div className="guest" key={p.id}>
-            <b>{avatars[p.avatar]}</b>
+            <div className={"ring trim-" + p.frame}>
+              <b>{avatars[p.avatar]}</b>
+            </div>
             <div>
               {p.name}
               {p === me ? " (bạn)" : ""}
@@ -282,7 +309,10 @@ function Seat({
           {last.text}
         </div>
       )}
-      <div className="ring" style={{ "--pct": percent + "%" } as CSSProperties}>
+      <div
+        className={"ring trim-" + p.frame}
+        style={{ "--pct": percent + "%" } as CSSProperties}
+      >
         <b>{avatars[p.avatar]}</b>
         {active && (
           <small>{Math.max(0, Math.ceil((s.deadline - now) / 1000))}</small>
@@ -338,18 +368,7 @@ function Felt({ room: r, beep }: Props) {
     return () => clearInterval(id);
   }, []);
   const special = /Chặt|Tứ quý|đôi thông/.test(s.event);
-  const previous = useRef<number[]>([]);
-  const [taken, take] = useState<number[]>([]);
-  useEffect(() => {
-    if (previous.current.length && !s.table.length) {
-      take(previous.current);
-      const id = setTimeout(() => take([]), 450);
-      previous.current = [];
-      return () => clearTimeout(id);
-    }
-    previous.current = s.table;
-    take([]);
-  }, [s.table.join(",")]);
+
   useEffect(() => {
     pick([]);
     suggest(0);
@@ -389,10 +408,34 @@ function Felt({ room: r, beep }: Props) {
           <Seat key={p.id} p={p} pos={positions[i]} s={s} now={now} />
         ))}
         <div className="pot">
-          {taken.length > 0 && (
-            <div className="pile taken">
-              {taken.map((c) => (
-                <Face c={c} key={c} />
+          {s.buried > 0 && (
+            <div
+              key={s.buried}
+              className="buried"
+              title={s.buried + " lá đã úp"}
+            >
+              <span>♠</span>
+              <small>{s.buried}</small>
+            </div>
+          )}
+          {s.trick?.length > 0 && (
+            <div className="trail" aria-label="Bài đã đánh trong vòng">
+              {s.trick.map((cards, i) => (
+                <div
+                  key={i}
+                  className="ghost"
+                  style={
+                    { "--tilt": ((i % 3) - 1) * 6 + "deg" } as CSSProperties
+                  }
+                >
+                  {cards.map((c) => (
+                    <span key={c} className={c % 4 >= 2 ? "ruby" : ""}>
+                      {ranks[Math.floor(c / 4)]}
+                      <br />
+                      {suits[c % 4]}
+                    </span>
+                  ))}
+                </div>
               ))}
             </div>
           )}
@@ -407,7 +450,11 @@ function Felt({ room: r, beep }: Props) {
             </>
           ) : (
             <div className="empty">
-              {s.first === null ? "Vòng mới" : "Mở vòng với " + label(s.first)}
+              {s.first === null
+                ? s.event === "Chia bài"
+                  ? "Nhất ván trước mở bài"
+                  : "Vòng mới"
+                : "Mở vòng với " + label(s.first)}
             </div>
           )}
           <span key={s.seq} className={special ? "effect" : "actionText"}>
@@ -528,14 +575,19 @@ export function Table(props: Props) {
       beep("win");
     }
   }, [s.phase]);
+  useEffect(() => {
+    if (s.phase === "playing" && panel === "shop") open("");
+  }, [s.phase, panel]);
   const send = (value: string) => {
     if (value.trim()) r.send("chat", undefined, { text: value });
     setText("");
   };
   const current = turn(s);
   const result = s.history[0];
+  const me = s.players.find((p) => p.id === r.id)!;
   return (
     <div className="game">
+      {s.cut && <Smash key={s.cut.id} cut={s.cut} />}
       <div className="tools">
         <div>
           <h2>{cards ? "Tiến lên miền Nam" : "Tung xúc xắc"}</h2>
@@ -543,6 +595,16 @@ export function Table(props: Props) {
             Phòng {r.code} {s.round > 0 ? " · Ván " + s.round : ""}
           </small>
         </div>
+        {cards && s.phase !== "playing" && (
+          <button
+            className="purse"
+            aria-label="Kho xu"
+            onClick={() => open("shop")}
+          >
+            <Coins />
+            {me.coins}
+          </button>
+        )}
         {cards && (
           <button
             className="icon"
@@ -599,7 +661,14 @@ export function Table(props: Props) {
                       .join(", ")}{" "}
                 thắng!
               </h2>
-              {cards && <Scores round={result} />}
+              {cards && (
+                <>
+                  <button className="reward" onClick={() => open("shop")}>
+                    <Coins />+{me.earned} xu · Chọn khung avatar
+                  </button>
+                  <Scores round={result} />
+                </>
+              )}
               {host ? (
                 <button className="primary" onClick={() => r.send("reset")}>
                   Về phòng chờ
@@ -644,7 +713,13 @@ export function Table(props: Props) {
             }}
           >
             <div className="line">
-              <h3>{panel === "chat" ? "Trò chuyện" : "Lịch sử phòng"}</h3>
+              <h3>
+                {panel === "shop"
+                  ? "Khung avatar"
+                  : panel === "chat"
+                    ? "Trò chuyện"
+                    : "Lịch sử phòng"}
+              </h3>
               <button
                 className="icon"
                 aria-label="Đóng"
@@ -653,7 +728,37 @@ export function Table(props: Props) {
                 <X />
               </button>
             </div>
-            {panel === "chat" ? (
+            {panel === "shop" ? (
+              <div className="shop">
+                <p>
+                  Bạn có <strong>{me.coins} xu</strong>. Mỗi ván nhận 1 xu và
+                  thêm 1 xu cho mỗi điểm dương. Xu và khung chỉ dùng ở ghế này
+                  trong phòng.
+                </p>
+                {frames.map((f, i) => (
+                  <button
+                    key={f.name}
+                    disabled={
+                      i === me.frame ||
+                      (!me.owned.includes(i) && me.coins < f.cost)
+                    }
+                    onClick={() => r.send("frame", undefined, { index: i })}
+                  >
+                    <div className={"ring trim-" + i}>
+                      <b>{avatars[me.avatar]}</b>
+                    </div>
+                    {f.name}
+                    <span>
+                      {i === me.frame
+                        ? "Đang dùng"
+                        : me.owned.includes(i)
+                          ? "Trang bị"
+                          : f.cost + " xu"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : panel === "chat" ? (
               <>
                 <div className="messages" ref={log}>
                   {!s.chat.length && <p>Gửi lời chào tới cả bàn!</p>}

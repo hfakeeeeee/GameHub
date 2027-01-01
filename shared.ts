@@ -12,7 +12,14 @@ export type Result = {
   notes: string[];
 };
 export type Round = { number: number; rows: Result[]; reason: string };
-export type Player = {
+export const frames = [
+  { name: "Cơ bản", cost: 0 },
+  { name: "Cực quang", cost: 2 },
+  { name: "Hoàng kim", cost: 5 },
+  { name: "Hỏa long", cost: 10 },
+];
+export const wallet = () => ({ coins: 0, earned: 0, frame: 0, owned: [0] });
+export type Player = ReturnType<typeof wallet> & {
   bot: boolean;
   place: number;
   total: number;
@@ -29,6 +36,16 @@ export type Player = {
   skipped: boolean;
 };
 export type State = {
+  winner: string;
+  trick: number[][];
+  buried: number;
+  cut: null | {
+    id: number;
+    from: string;
+    to: string;
+    label: string;
+    at: number;
+  };
   host: string;
   rules: Rules;
   history: Round[];
@@ -61,6 +78,7 @@ export function canStart(s: State) {
 }
 export function player(name: string, avatar: number, bot = false): Player {
   return {
+    ...wallet(),
     id: crypto.randomUUID(),
     name,
     avatar,

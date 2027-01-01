@@ -54,13 +54,28 @@ export function deal(s: State) {
     const j = r % (i + 1);
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
+  const lead = s.players.find((p) => p.id === s.winner);
+  // Condition the opening deal on 3♠ being in play, even with empty seats.
+  const size = s.players.length * 13,
+    three = deck.indexOf(0);
+  if (!lead && three >= size) {
+    let j;
+    do {
+      j = crypto.getRandomValues(new Uint8Array(1))[0];
+    } while (j >= 256 - (256 % size));
+    j %= size;
+    [deck[three], deck[j]] = [deck[j], deck[three]];
+  }
+  s.trick = [];
+  s.buried = 0;
+  s.cut = null;
   const hands: Hands = {};
   for (const p of s.players) {
     hands[p.id] = deck.splice(0, 13).sort(sort);
     p.count = 13;
   }
-  s.first = Math.min(...Object.values(hands).map((h) => h[0]));
-  s.active = s.players.find((p) => hands[p.id][0] === s.first)!.id;
+  s.first = lead ? null : 0;
+  s.active = lead?.id ?? s.players.find((p) => hands[p.id][0] === 0)!.id;
 
   s.round++;
   s.seq++;
@@ -168,7 +183,12 @@ function finish(s: State, hands: Hands, reason = "") {
         transfer(p, winner, n, label);
     }
   }
-  for (const p of s.players) p.total += p.delta;
+  s.winner = winner.id;
+  for (const p of s.players) {
+    p.total += p.delta;
+    p.earned = p.bot ? 0 : 1 + Math.max(0, p.delta);
+    p.coins += p.earned;
+  }
   const rows = s.players
     .map(({ place, name, total, delta, notes }) => ({
       place,
@@ -229,11 +249,19 @@ export function play(s: State, hands: Hands, id: string, cards: number[]) {
         (prev === "Lẻ" || prev === "Đôi" ? "Chặt heo" : "Chặt chồng") +
         " · " +
         combo;
+      s.cut = {
+        id: s.seq + 1,
+        from: p.name,
+        to: victim.name,
+        label: s.event,
+        at: Date.now(),
+      };
       if (s.rules.penalties) transfer(victim, p, s.chain, "Chặt");
     } else {
       s.chain = 0;
       s.event = combo;
     }
+    if (s.table.length) s.trick.push(s.table);
     s.table = cards;
     s.last = id;
     s.first = null;
@@ -258,6 +286,8 @@ export function play(s: State, hands: Hands, id: string, cards: number[]) {
     next = [...s.players.slice(at), ...s.players.slice(0, at)].find(
       (v) => !v.place,
     )!;
+    s.buried += s.table.length + s.trick.flat().length;
+    s.trick = [];
     s.table = [];
     s.last = "";
     s.chain = 0;

@@ -3,6 +3,8 @@ import {
   avatars,
   player,
   defaults,
+  wallet,
+  frames,
   canStart,
   turn,
   type State,
@@ -48,6 +50,10 @@ const initial = (): Data => ({
   sessions: {},
   state: {
     host: "",
+    winner: "",
+    trick: [],
+    buried: 0,
+    cut: null,
     rules: { ...defaults },
     history: [],
     round: 0,
@@ -73,6 +79,15 @@ export class Room {
     ctx.blockConcurrencyWhile(async () => {
       this.data = (await ctx.storage.get<Data>("room")) ?? initial();
       if (!this.data.state.rules) this.data = initial();
+      // Preserve sessions and hands when a pre-upgrade room wakes up.
+      const s = this.s;
+      if (!s.trick) {
+        s.trick = [];
+        s.buried = 0;
+        s.cut = null;
+        s.winner = s.players.find((p) => p.place === 1)?.id ?? "";
+        for (const p of s.players) Object.assign(p, wallet());
+      }
     });
   }
   fetch() {
@@ -130,6 +145,9 @@ export class Room {
   reset() {
     Object.assign(this.s, {
       phase: "waiting",
+      trick: [],
+      buried: 0,
+      cut: null,
       deadline: 0,
       table: [],
       active: "",
@@ -143,6 +161,7 @@ export class Room {
         ready: p.bot,
         place: 0,
         delta: 0,
+        earned: 0,
         notes: [],
         count: 0,
         skipped: false,
@@ -292,6 +311,17 @@ export class Room {
     }
     if (m.version !== s.version)
       return fail("Phòng vừa cập nhật. Thử lại nhé.");
+    if (m.action === "frame" && s.game === "cards" && s.phase !== "playing") {
+      const item = Number.isInteger(m.index) && frames[m.index];
+      if (!item) return fail("Khung không hợp lệ");
+      if (!p.owned.includes(m.index)) {
+        if (p.coins < item.cost) return fail("Chưa đủ xu");
+        p.coins -= item.cost;
+        p.owned.push(m.index);
+      }
+      p.frame = m.index;
+      return this.save();
+    }
     if (host && s.phase === "waiting") {
       const target = s.players.find((v) => v.id === m.target && v !== p);
       if (m.action === "kick" && target) {

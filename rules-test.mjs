@@ -21,6 +21,10 @@ function start(n) {
   return {
     phase: "playing",
     round: 0,
+    winner: "",
+    trick: [],
+    buried: 0,
+    cut: null,
     players,
     active: players[0].id,
     table: [],
@@ -55,8 +59,12 @@ function arrange(hands) {
     s.players.map((v) => v.delta),
     [-2, -3, 5],
   );
+  assert.deepEqual(s.trick, [[51], [4, 5, 8, 9, 12, 13]]);
+  assert.equal(s.cut.to, s.players[1].name);
   act(0, []);
   act(1, []);
+  assert.equal(s.buried, 11);
+  assert.deepEqual(s.trick, []);
   act(2, [3]);
   act(0, []);
   act(1, []);
@@ -78,6 +86,7 @@ function arrange(hands) {
 for (let i = 0; i < 100; i++) {
   const s = start(2 + (i % 3)),
     hands = deal(s);
+  assert(Object.values(hands).flat().includes(0));
   let turns = 0;
   while (s.phase === "playing") {
     const hand = hands[s.active],
@@ -90,5 +99,19 @@ for (let i = 0; i < 100; i++) {
     0,
   );
   assert.equal(s.players.filter((p) => p.place === 1).length, 1);
+}
+for (const n of [2, 3, 4]) {
+  const s = start(n);
+  s.rules = { ...defaults, instant: false };
+  s.winner = s.players[n - 1].id;
+  const hands = deal(s);
+  assert.equal(s.active, s.winner);
+  assert.equal(s.first, null);
+  assert(play(s, hands, s.active, [hands[s.active][12]]));
+  const next = start(n);
+  next.rules = s.rules;
+  next.winner = s.winner;
+  const fresh = deal(next);
+  assert.equal(fresh[next.active][0], 0);
 }
 console.log("Rules and 100 simulated games OK");

@@ -64,9 +64,16 @@ async function room(game) {
     });
   for (let round = 0; round < (game === "cards" ? 10 : 1); round++) {
     for (const c of clients.slice(1)) await act(c, "ready");
+    const previous = host.state.winner;
     await act(host, "start");
     if (game === "cards") {
       assert.equal(new Set(clients.flatMap((c) => c.hand)).size, 52);
+      if (round === 0)
+        assert.equal(clients.find((c) => c.state.active === c.id).hand[0], 0);
+      else {
+        assert.equal(host.state.active, previous);
+        assert.equal(host.state.first, null);
+      }
       const old = clients[1];
       old.ws.close();
       await until(() => host.state.players[1].away);
@@ -100,6 +107,16 @@ async function room(game) {
       assert(clients.some((c) => !c.hand.length));
     } else for (const c of clients) await act(c, "roll");
     assert.equal(host.state.phase, "result");
+    if (game === "cards" && round === 0) {
+      const winner = clients.find((c) => c.id === host.state.winner);
+      const amount = winner.state.players.find((p) => p.id === winner.id).coins;
+      await act(winner, "frame", { index: 1 });
+      await act(winner, "frame", { index: 1 });
+      assert.equal(
+        host.state.players.find((p) => p.id === winner.id).coins,
+        amount - 2,
+      );
+    }
     await act(host, "reset");
     assert(clients.every((c) => !c.hand.length && c.state.phase === "waiting"));
   }

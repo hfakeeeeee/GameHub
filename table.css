@@ -670,16 +670,7 @@
 .rack:not(.dealing) button {
   animation: none;
 }
-.pile.taken {
-  position: absolute;
-  animation: collect 0.45s ease-in forwards;
-}
-@keyframes collect {
-  to {
-    opacity: 0;
-    transform: scale(0.3) translateY(-180px) rotate(20deg);
-  }
-}
+
 .finale {
   position: relative;
   overflow: hidden;
@@ -722,8 +713,439 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .taken,
   .confetti {
+    display: none;
+  }
+}
+
+/* Keep the action bar visible at laptop heights without clipping scrollable dialogs. */
+@media (min-width: 651px) {
+  body:has(.arena) nav {
+    height: clamp(48px, 7dvh, 70px);
+  }
+  body:has(.arena) main {
+    padding: 0;
+  }
+  body:has(.arena) main > [role="alert"] {
+    position: fixed;
+    z-index: 7;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #191d32;
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .game:has(.arena) {
+    height: calc(100dvh - clamp(48px, 7dvh, 70px) - 3px);
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 10px;
+  }
+  .game:has(.arena) .tools {
+    margin: 6px 0 0;
+  }
+  .game:has(.arena) .tools h2 {
+    font-size: 20px;
+  }
+  .arena {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    --w: clamp(46px, min(7.5vw, 9.5dvh), 90px);
+  }
+  .felt {
+    flex: 1;
+    min-height: 210px;
+    height: auto;
+    margin: 32px 3% 36px;
+  }
+  .console {
+    padding: 8px 18px 14px;
+  }
+  .console .line button {
+    min-height: 32px;
+    padding: 6px 10px;
+  }
+  .rack {
+    margin: 19px 0 13px;
+  }
+  .controls button {
+    padding: 10px 16px;
+  }
+  .console h2 {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .console .line {
+    min-height: 32px;
+  }
+  .pile {
+    --w: clamp(40px, 8.2dvh, 82px);
+  }
+}
+@media (min-width: 651px) and (max-height: 700px) {
+  body:has(.arena) header {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: min(1060px, 91%);
+    transform: translateX(-50%);
+    border: none;
+    pointer-events: none;
+    z-index: 4;
+  }
+  body:has(.arena) nav {
+    width: 100%;
+    height: 44px;
+    justify-content: end;
+    padding-right: 163px;
+  }
+  body:has(.arena) nav .brand {
+    display: none;
+  }
+  body:has(.arena) nav button {
+    pointer-events: auto;
+  }
+  .game:has(.arena) .tools > div {
+    max-width: 40%;
+  }
+  .game:has(.arena) .tools button:last-child {
+    width: 44px;
+    padding: 0;
+  }
+  .game:has(.arena) .tools button:last-child span {
+    display: none;
+  }
+  .game:has(.arena) {
+    height: 100dvh;
+  }
+  .felt {
+    margin: 25px 3% 28px;
+    border-width: 4px;
+  }
+  .person {
+    padding: 4px 10px 4px 4px;
+  }
+  .ring b {
+    height: 34px;
+    width: 34px;
+    font-size: 22px;
+  }
+  .north {
+    top: -21px;
+  }
+  .south {
+    bottom: -21px;
+  }
+  .console {
+    padding: 5px 14px 9px;
+  }
+  .rack {
+    margin: 15px 0 8px;
+  }
+  .rack button[aria-pressed="true"] {
+    transform: translateY(-10px);
+  }
+}
+.trail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 95%;
+  height: 35px;
+  opacity: 0.62;
+  filter: saturate(0.65);
+}
+.ghost {
+  display: flex;
+  min-width: 0;
+  transform: rotate(var(--tilt));
+  animation: fadeback 0.3s;
+}
+.ghost span {
+  display: block;
+  flex: 0 1 26px;
+  min-width: 0;
+  width: 26px;
+  height: 36px;
+  padding: 3px 1px;
+  border-radius: 4px;
+  color: #101721;
+  background: #fafaff;
+  box-shadow: 0 1px 4px #0005;
+  font-size: 13px;
+  font-weight: 950;
+  line-height: 1.1;
+  letter-spacing: -0.7px;
+}
+.ghost .ruby {
+  color: #cf1533;
+}
+@keyframes fadeback {
+  from {
+    transform: translateY(30px) scale(1.35);
+  }
+}
+.buried {
+  position: absolute;
+  top: 16%;
+  left: -5%;
+  width: 39px;
+  height: 55px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #dfdffc;
+  border-radius: 5px;
+  color: white;
+  background: repeating-linear-gradient(45deg, #43458e 0 2px, #333172 2px 5px);
+  box-shadow:
+    -3px 2px #bfc3dc,
+    -6px 4px #878daa,
+    0 4px 8px #0008;
+  transform: rotate(-12deg);
+  animation: fold 0.5s;
+}
+.buried small {
+  position: absolute;
+  bottom: -7px;
+  right: -7px;
+  min-width: 20px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 900;
+  border-radius: 10px;
+  background: #151527;
+}
+@keyframes fold {
+  from {
+    transform: translateX(100px) rotateY(150deg);
+  }
+}
+@media (max-width: 850px) {
+  .buried {
+    top: 7%;
+    left: 1%;
+    scale: 0.78;
+  }
+}
+@media (max-width: 650px) {
+  .buried {
+    top: -6%;
+    left: 14%;
+  }
+  .trail {
+    width: 62%;
+    height: 30px;
+    gap: 2px;
+  }
+  .ghost span {
+    width: 21px;
+    height: 30px;
+    font-size: 11px;
+  }
+  .pot {
+    gap: 4px;
+  }
+  .pot:has(.trail) .pile:has(.face:nth-child(6)) {
+    transform: none;
+  }
+  .pot:has(.trail) .pile:has(.face:nth-child(6)) + .actionText {
+    margin-top: 0;
+  }
+  .purse {
+    font-size: 13px;
+    gap: 1px;
+  }
+  .purse svg {
+    width: 14px;
+  }
+  .tools:has(.purse) h2 {
+    font-size: 15px;
+  }
+}
+@media (max-height: 640px) and (min-width: 651px) {
+  .trail {
+    height: 26px;
+  }
+  .ghost span {
+    height: 26px;
+    font-size: 10px;
+  }
+  .pot {
+    gap: 3px;
+  }
+  .buried {
+    top: 6%;
+    scale: 0.8;
+  }
+}
+.purse,
+.reward,
+.shop button span {
+  color: var(--gold);
+}
+.reward {
+  margin: 12px auto;
+}
+.shop button {
+  width: 100%;
+  justify-content: start;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.shop button span {
+  margin-left: auto;
+}
+.shop .ring b {
+  width: 34px;
+  height: 34px;
+  font-size: 21px;
+}
+.trim-1 b {
+  box-shadow:
+    0 0 0 2px #52f5df,
+    0 0 14px #45ffbc;
+}
+.trim-2 b {
+  box-shadow:
+    0 0 0 2px #ffdb63,
+    0 0 16px #ffb200;
+}
+.trim-3 b {
+  box-shadow:
+    0 0 0 2px #ff8966,
+    0 0 18px #ff3800;
+}
+.trim-2:before,
+.trim-3:before {
+  content: "👑";
+  position: absolute;
+  top: -14px;
+  left: -6px;
+  transform: rotate(-25deg);
+  font-size: 21px;
+}
+.trim-3:before {
+  content: "🔥";
+}
+.smash {
+  position: fixed;
+  top: 41%;
+  left: 50%;
+  width: min(85vw, 420px);
+  height: 200px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  animation: exitCut 2.1s both;
+}
+.burst,
+.comic,
+.bonk,
+.flying {
+  position: absolute;
+}
+.burst {
+  inset: 0;
+  background: radial-gradient(#ffee6b 20%, #ff8316 60%, #fc2731);
+  clip-path: polygon(
+    0 30%,
+    25% 36%,
+    14% 8%,
+    39% 24%,
+    47% 0,
+    58% 20%,
+    78% 3%,
+    72% 31%,
+    99% 21%,
+    85% 47%,
+    100% 70%,
+    75% 67%,
+    85% 94%,
+    58% 76%,
+    45% 100%,
+    39% 76%,
+    10% 96%,
+    23% 66%,
+    0 72%,
+    16% 49%
+  );
+  animation: pop 0.39s 0.25s backwards;
+}
+.flying,
+.bonk {
+  font-size: 76px;
+  filter: drop-shadow(0 4px 4px #19131e77);
+}
+.flying {
+  animation: toss 0.95s 0.24s forwards;
+}
+.bonk {
+  animation: whack 0.53s forwards;
+  z-index: 2;
+  transform-origin: bottom right;
+}
+.comic {
+  display: grid;
+  justify-items: center;
+  transform: rotate(-6deg);
+  animation: pop 0.45s 0.3s backwards;
+  text-align: center;
+}
+.comic strong {
+  font-size: clamp(32px, 6vw, 50px);
+  color: white;
+  font-weight: 1000;
+  text-shadow:
+    0 4px #331744,
+    3px 0 #331744,
+    -3px 0 #331744,
+    0 -3px #331744;
+  text-transform: uppercase;
+}
+.comic span {
+  background: #311842;
+  padding: 4px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-top: 5px;
+}
+@keyframes whack {
+  0% {
+    transform: translate(70px, -110px) rotate(55deg);
+  }
+  50% {
+    transform: translate(30px, 0) rotate(-25deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(60px, -80px);
+  }
+}
+@keyframes toss {
+  to {
+    transform: translate(-50vw, -35vh) rotate(-560deg);
+    opacity: 0;
+  }
+}
+@keyframes exitCut {
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .smash .flying,
+  .smash .bonk,
+  .smash .burst {
     display: none;
   }
 }

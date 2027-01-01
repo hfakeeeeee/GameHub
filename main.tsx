@@ -71,8 +71,9 @@ function Rules() {
   return (
     <div className="rules">
       <p>
-        Ai hết bài trước sẽ thắng. Người giữ lá thấp nhất phải đánh lá đó trong
-        lượt đầu.
+        Ai hết bài trước sẽ thắng. Ván đầu phải mở bằng 3♠ hoặc bộ có 3♠. Từ ván
+        sau, người về nhất được mở bằng bất kỳ bộ hợp lệ nào. Nếu ghế đó đã bị
+        xóa, bàn trở lại luật 3♠.
       </p>
       <p>
         Thứ tự từ 3 đến 2, cùng số thì ♠ &lt; ♣ &lt; ♦ &lt; ♥. Đánh lẻ, đôi, sám
@@ -98,7 +99,9 @@ function Rules() {
         Cóng thêm 3 điểm. Thối hoặc bị chặt mất 1 cho heo đen, 2 cho heo đỏ, 3
         cho ba đôi thông, 4 cho tứ quý, 5 cho bốn đôi thông. Thối tính cho người
         cuối, ưu tiên tứ quý rồi xét dãy đôi. Chặt chồng cộng dồn mức phạt nếu
-        bật. Điểm chỉ dùng trong phòng.
+        bật. Điểm chỉ dùng trong phòng. Mỗi ván bạn nhận 1 xu cộng phần điểm
+        dương để mở khung avatar. Xu hết hiệu lực khi rời ghế và không thể mua,
+        tặng hay đổi ra tiền.
       </p>
     </div>
   );
