@@ -58,6 +58,43 @@ const assert = require("node:assert/strict");
     await page.goto("http://localhost:5180/GameHub/");
     const btn = (name) =>
       page.getByRole("button", { name, exact: true }).last().click();
+    await page.locator(".tile").first().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(800);
+    for (const [width, height] of [
+      [1536, 738],
+      [1440, 900],
+      [1366, 768],
+      [1280, 720],
+      [1280, 540],
+      [1024, 600],
+      [960, 540],
+      [1194, 540],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const home = await page.evaluate(() => {
+        const tiles = [...document.querySelectorAll(".tile")];
+        return {
+          rows: new Set(tiles.map((t) => t.offsetTop)).size,
+          height: document.documentElement.scrollHeight,
+          width: document.documentElement.scrollWidth,
+        };
+      });
+      console.log("home", width, height, home);
+      assert(home.height <= height && home.width <= width && home.rows === 1);
+      if (width === 960 || width === 1536)
+        await page.screenshot({ path: "artifacts/home-" + width + ".jpg" });
+    }
+    const more = await page.evaluate(() => {
+      const extra = document.querySelector(".tile").cloneNode(true);
+      document.querySelector(".grid").append(extra);
+      const scrolls =
+        extra.getBoundingClientRect().bottom > innerHeight &&
+        document.documentElement.scrollHeight > innerHeight;
+      extra.remove();
+      return scrolls;
+    });
+    assert(more);
     await btn("Tạo phòng");
     await page.locator("input").fill("An");
     await btn("Tạo phòng");
@@ -106,8 +143,72 @@ const assert = require("node:assert/strict");
     send();
     await page.getByTitle("17 lá đã úp").waitFor();
     assert.equal(await page.locator(".trail").count(), 0);
-    state.phase = "waiting";
+    const sizes = [
+      [1536, 738],
+      [1366, 768],
+      [1280, 720],
+      [1024, 600],
+      [1194, 540],
+    ];
+    async function checkRoom(selector) {
+      await page.locator(selector).waitFor();
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height });
+        const bounds = await page.locator(selector).evaluate((el) => ({
+          bottom: el.getBoundingClientRect().bottom,
+          pageHeight: document.documentElement.scrollHeight,
+          clipped: Array.from(
+            document.querySelectorAll(".finale .scores"),
+          ).some((v) => v.scrollHeight > v.clientHeight + 1),
+        }));
+        console.log(selector, width, height, bounds);
+        assert(
+          bounds.bottom <= height &&
+            bounds.pageHeight <= height &&
+            !bounds.clipped,
+        );
+      }
+    }
+    state.phase = "result";
+    state.players[0].earned = 7;
+    state.history = [
+      {
+        number: 2,
+        rows: state.players.map((p, i) => ({
+          name: p.name,
+          place: i + 1,
+          total: i ? -i : 6,
+          delta: i ? -i : 6,
+          notes: ["Hạng 1"],
+        })),
+      },
+    ];
     send();
+    await page.locator(".finale").waitFor();
+    await page.waitForTimeout(700);
+    await checkRoom(".finale .primary");
+    await page.locator(".scores summary").first().click();
+    assert(
+      (await page.locator(".finale .primary").boundingBox()).y + 46 <= 540,
+    );
+    state.phase = "waiting";
+    state.players[1].bot = state.players[2].bot = true;
+    state.players[3].name = "Nguyễn Hoàng Minh Anh";
+    send();
+    await page.locator(".guest").first().waitFor();
+    await checkRoom(".waiting .primary");
+    for (const width of [1366, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const rows = await page.locator(".guest").evaluateAll((nodes) =>
+        nodes.map((row) => {
+          const info = row.querySelector(".guest-info").getBoundingClientRect();
+          const icon = row.lastElementChild.getBoundingClientRect();
+          return [info.left, icon.left + icon.width / 2];
+        }),
+      );
+      assert.equal(rows.length, 4);
+      for (const row of rows) assert.deepEqual(row, rows[0]);
+    }
     await btn("Kho xu");
     await page.locator(".shop").waitFor();
     assert.deepEqual(errors, []);

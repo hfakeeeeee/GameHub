@@ -163,7 +163,7 @@ function Lobby({ r }: { r: Room }) {
             <div className={"ring trim-" + p.frame}>
               <b>{avatars[p.avatar]}</b>
             </div>
-            <div>
+            <div className="guest-info">
               {p.name}
               {p === me ? " (bạn)" : ""}
               <small>
