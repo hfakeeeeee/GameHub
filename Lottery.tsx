@@ -9,7 +9,8 @@ import {
   Check,
   X,
 } from "lucide-react";
-import { column, complete, speeds } from "./loto";
+import { column, complete, speeds, verses, checkTime } from "./loto";
+import { createCaller, type Caller } from "./caller";
 import { Cage } from "./Cage";
 import type { Room } from "./connection";
 import "./loto.css";
@@ -23,8 +24,8 @@ export function LotoRules() {
         Chạm lần nữa để bỏ dấu.
       </p>
       <p>
-        Đủ 5 số trên một hàng ngang, bấm Báo kinh. Máy dừng 12 giây và ghi nhận
-        tất cả vé cùng thắng, kể cả khi chưa kịp báo.
+        Đủ 5 số trên một hàng ngang, bấm Báo kinh. Máy dừng rút tối đa 18 giây
+        và ghi nhận tất cả vé cùng thắng, kể cả khi chưa kịp báo.
       </p>
       <p>
         Mỗi người nhận 1 xu khi hoàn thành ván. Người thắng được thêm 3 điểm và
@@ -65,7 +66,7 @@ export function LotoSettings({ room: r }: { room: Room }) {
           >
             {speeds.map((t) => (
               <option key={t} value={t}>
-                {t} giây
+                {t} giây · {t >= 10 ? "Hô đủ câu vè" : "Hô nhanh"}
               </option>
             ))}
           </select>
@@ -77,27 +78,6 @@ export function LotoSettings({ room: r }: { room: Room }) {
     </>
   );
 }
-function numberWords(n: number) {
-  const a = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
-  const tens = Math.floor(n / 10),
-    unit = n % 10;
-  if (!tens) return a[unit];
-  const end = unit === 5 ? "lăm" : tens > 1 && unit === 1 ? "mốt" : a[unit];
-  return (tens === 1 ? "mười" : a[tens] + " mươi") + " " + end;
-}
-function speak(n: number) {
-  if (!("speechSynthesis" in window)) return false;
-  const voice = speechSynthesis
-    .getVoices()
-    .find((v) => v.lang.toLowerCase().startsWith("vi"));
-  if (!voice && speechSynthesis.getVoices().length) return false;
-  const msg = new SpeechSynthesisUtterance("Số " + numberWords(n));
-  msg.lang = "vi-VN";
-  if (voice) msg.voice = voice;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(msg);
-  return true;
-}
 export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
   const { state: s, slip, offset } = r.data!,
     l = s.loto!,
@@ -105,9 +85,19 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
   const [time, tick] = useState(Date.now()),
     [history, open] = useState(false);
   const [voice, toggle] = useState(localStorage["gamehub.voice"] !== "off");
-  const [missing, notice] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
-  const latest = l.called.at(-1);
+  const total = l.called.length;
+  const muted = !sound || !voice;
+  // The ball and ticket wait for the caller to reach the number.
+  const [shown, reveal] = useState(total);
+  const [lines, caption] = useState<string[]>([]);
+  const caller = useRef<Caller | null>(null);
+  const quiet = useRef(muted);
+  quiet.current = muted;
+  const revealed = shown >= total;
+  const called = revealed ? l.called : l.called.slice(0, -1);
+  const checking = l.checking && revealed;
+  const latest = called.at(-1);
   const remaining = Math.max(0, s.deadline - time - (offset ?? 0));
   const seconds = Math.ceil(remaining / 1000);
   useEffect(() => {
@@ -115,21 +105,62 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
     return () => clearInterval(id);
   }, []);
   useEffect(() => {
-    if (voice && sound && latest) notice(!speak(latest));
-    return () => window.speechSynthesis?.cancel();
-  }, [latest, voice, sound]);
+    if (!("AudioContext" in window)) return;
+    const c = (caller.current = createCaller());
+    if (!total && !quiet.current) void c.intro();
+    return () => {
+      caller.current = null;
+      c.close();
+    };
+  }, []);
+  useEffect(() => {
+    caller.current?.volume(!muted, !l.paused);
+    if (muted) {
+      reveal(total);
+      caption([]);
+    }
+  }, [muted, l.paused]);
+  useEffect(() => {
+    if (shown >= total) return;
+    let live = true;
+    const timers: number[] = [];
+    const show = () => live && reveal(total);
+    if (quiet.current || !caller.current) show();
+    else
+      void caller.current
+        .call(
+          l.called[total - 1],
+          verses(l),
+          l.seconds,
+          () => live && !quiet.current,
+        )
+        .then((c) => {
+          if (!live) return;
+          if (!c) return show();
+          caption(c.lines);
+          timers.push(
+            window.setTimeout(show, c.reveal * 1000),
+            window.setTimeout(() => caption([]), c.end * 1000),
+          );
+        });
+    return () => {
+      live = false;
+      timers.forEach(clearTimeout);
+      caption([]);
+    };
+  }, [total]);
   useEffect(() => {
     if (history) modal.current?.showModal();
     else modal.current?.close();
   }, [history]);
   useEffect(() => {
-    if (l.checking) open(false);
-  }, [l.checking]);
+    if (checking) open(false);
+  }, [checking]);
   if (!slip) return <p>Đang nhận vé…</p>;
   const { ticket, marks } = slip;
   const win = ticket.some((row) => complete(row, marks));
-  const eligible = ticket.some((row) => complete(row, l.called));
-  const status = l.checking
+  const eligible = ticket.some((row) => complete(row, called));
+  const status = checking
     ? eligible
       ? "Vé bạn đã đủ hàng!"
       : "Đang dò vé"
@@ -141,7 +172,6 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
           ? "Bạn đang dẫn"
           : "Chủ phòng gọi";
   const lit = latest && ticket.some((row) => row.includes(latest));
-  const muted = !sound || !voice;
   return (
     <div className="lottery">
       <section className="drawPanel">
@@ -158,35 +188,45 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
               toggle(!voice);
             }}
           >
-            <AudioLines />{" "}
-            {muted ? "Bật đọc số" : missing ? "Thiếu giọng Việt" : "Đọc số"}
+            <AudioLines /> {muted ? "Bật hô số" : "Hô số"}
           </button>
         </div>
         <div className="machine">
-          <Cage moving={!l.paused && !l.checking} draw={l.called.length} />
+          <Cage moving={!l.paused && !checking} draw={total} />
           <div className="lotoball" key={latest ?? 0} aria-live="polite">
             {latest ?? "?"}
           </div>
         </div>
         <div className="drawStatus">
-          {status} {s.deadline > 0 && " · " + seconds + "s"}
+          {lines.length ? (
+            <span>
+              {lines[0]}
+              <br />
+              {lines[1]}
+            </span>
+          ) : (
+            <span>
+              {status} {s.deadline > 0 && revealed && " · " + seconds + "s"}
+            </span>
+          )}
         </div>
         <div className="meter">
           <div
             style={{
               width:
-                (s.deadline
+                (s.deadline && revealed
                   ? Math.min(
                       100,
-                      remaining / (l.checking ? 120 : l.seconds * 10),
+                      remaining / ((checking ? checkTime(l) : l.seconds) * 10),
                     )
                   : 0) + "%",
             }}
           />
         </div>
-        {host && !l.checking && (
+        {host && !checking && (
           <button
             className="lead"
+            disabled={l.checking}
             onClick={() => r.send(l.auto ? "pause" : "draw")}
           >
             {!l.auto ? (
@@ -204,10 +244,10 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
         )}
         <button className="recent" onClick={() => open(true)}>
           <span>
-            <History /> Đã gọi {l.called.length}/90
+            <History /> Đã gọi {called.length}/90
           </span>
           <span>
-            {l.called
+            {called
               .slice(-5)
               .reverse()
               .map((v) => (
@@ -231,14 +271,14 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
                 const n = row.find((v) => column(v) === j);
                 if (!n) return <span key={j} aria-hidden />;
                 const checked = marks.includes(n),
-                  called = l.called.includes(n);
+                  ready = called.includes(n);
                 return (
                   <button
                     key={j}
                     className={n === latest ? "fresh" : ""}
                     aria-label={"Số " + n}
                     aria-pressed={checked}
-                    disabled={!called}
+                    disabled={!ready}
                     onClick={() =>
                       r.send("mark", undefined, {
                         number: n,
@@ -270,7 +310,7 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
           </small>
           <button
             className="primary"
-            disabled={!win || !l.checking}
+            disabled={!win || !checking}
             onClick={() => r.send("claim")}
           >
             Báo kinh
@@ -280,7 +320,7 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
       <dialog ref={modal} className="numbers" onCancel={() => open(false)}>
         <section>
           <div className="line">
-            <h3>Đã gọi · {l.called.length}/90</h3>
+            <h3>Đã gọi · {called.length}/90</h3>
             <button
               className="icon"
               aria-label="Đóng"
@@ -296,7 +336,7 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
                 className={
                   latest === i + 1
                     ? "last"
-                    : l.called.includes(i + 1)
+                    : called.includes(i + 1)
                       ? "called"
                       : ""
                 }
@@ -305,7 +345,7 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
               </span>
             ))}
           </div>
-          <p>{[...l.called].reverse().join(" · ") || "Chưa rút số nào"}</p>
+          <p>{[...called].reverse().join(" · ") || "Chưa rút số nào"}</p>
         </section>
       </dialog>
     </div>

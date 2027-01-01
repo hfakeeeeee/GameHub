@@ -36,7 +36,24 @@ const assert = require("node:assert/strict");
     await btn(a, "Bắt đầu");
     for (const p of pages) await p.locator(".lottery").waitFor();
     await a.waitForTimeout(500);
-    for (let i = 0; i < 4; i++) {
+    // One full call: the rhyme shows first, the number only when it is heard.
+    await btn(a, "Rút số");
+    await a.waitForFunction(
+      () => document.querySelector(".drawStatus br"),
+      null,
+      { timeout: 4000 },
+    );
+    assert.equal((await a.locator(".lotoball").innerText()).trim(), "?");
+    await a.screenshot({ path: "artifacts/loto-call.jpg" });
+    await a
+      .locator(".recent")
+      .filter({ hasText: "1/90" })
+      .waitFor({ timeout: 9000 });
+    assert.match(await a.locator(".lotoball").innerText(), /\d/);
+    // The rest checks the table, so skip the calls.
+    for (const p of pages) await p.locator(".readOut").click();
+    await b.locator(".recent").filter({ hasText: "1/90" }).waitFor();
+    for (let i = 1; i < 4; i++) {
       await btn(a, "Rút số");
       await b
         .locator(".recent")
@@ -50,8 +67,6 @@ const assert = require("node:assert/strict");
           innerWidth,
           innerHeight,
           document.body.scrollHeight,
-          speechSynthesis.getVoices().filter((v) => v.lang.startsWith("vi"))
-            .length,
         ]),
       );
       await p.screenshot({

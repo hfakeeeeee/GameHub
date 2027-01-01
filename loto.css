@@ -131,7 +131,12 @@ body:has(.lottery) main {
 .drawStatus {
   font-weight: 900;
   text-align: center;
-  font-size: 18px;
+  font-size: clamp(14px, 1.35vw, 17px);
+  line-height: 1.35;
+  min-height: 2.7em;
+  text-wrap: balance;
+  display: grid;
+  place-items: center;
 }
 .meter {
   border-radius: 9px;
@@ -368,7 +373,9 @@ body:has(.lottery) main {
     font-size: min(26cqw, 28cqh);
   }
   .drawStatus {
-    font-size: 14px;
+    font-size: 12px;
+    /* Rhymes may wrap to four lines. Keep the ticket from moving. */
+    height: 5.4em;
   }
   .meter {
     margin: 0 4% 3px;

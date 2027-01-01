@@ -11,13 +11,17 @@ export type Loto = {
 export type Slips = Record<string, { ticket: Ticket; marks: number[] }>;
 export const settings = (): Loto => ({
   auto: true,
-  seconds: 5,
+  seconds: 10,
   called: [],
   paused: false,
   checking: false,
   winners: [],
 });
 export const speeds = [3, 5, 7, 10];
+// A full rhyme lasts about eight seconds. Faster draws only call the number.
+export const verses = (l: Loto) => !l.auto || l.seconds >= 10;
+// Winners need time to mark and claim after the rhyme reaches the number.
+export const checkTime = (l: Loto) => (verses(l) ? 18 : 12);
 function random(n: number) {
   let v;
   do {
@@ -77,7 +81,8 @@ export function startLoto(s: State) {
   s.round++;
   const slips: Slips = {};
   for (const p of s.players) slips[p.id] = { ticket: ticket(), marks: [] };
-  s.deadline = auto ? Date.now() + 2000 : 0;
+  // Leave room for the opening call before the first draw.
+  s.deadline = auto ? Date.now() + (verses(s.loto) ? 6000 : 2000) : 0;
   return slips;
 }
 export function complete(row: number[], numbers: number[]) {
@@ -95,7 +100,7 @@ export function draw(s: State, slips: Slips) {
     slips[p.id].ticket.some((row) => complete(row, l.called)),
   );
   s.deadline = l.checking
-    ? Date.now() + 12000
+    ? Date.now() + checkTime(l) * 1000
     : l.auto
       ? Date.now() + l.seconds * 1000
       : 0;

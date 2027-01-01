@@ -20,10 +20,15 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 
 Chọn Lô tô rồi tạo phòng cho 2–100 người. Mời bạn bè bằng mã, QR hoặc liên kết. Mỗi người dùng thiết bị của mình. Để thử một mình, mở liên kết trong cửa sổ ẩn danh và sẵn sàng ở cửa sổ đó.
 
-- Máy mặc định rút một số mỗi 5 giây, không lặp trong dãy 1–90. Chủ phòng có thể chọn 3, 5, 7 hoặc 10 giây, tạm dừng và tiếp tục, hoặc chọn tự rút bằng tay trước ván. Giọng đọc phụ thuộc vào hỗ trợ tiếng Việt của trình duyệt và thiết bị.
+- Máy mặc định rút một số mỗi 10 giây, không lặp trong dãy 1–90. Chủ phòng có thể chọn 3, 5, 7 hoặc 10 giây, tạm dừng và tiếp tục, hoặc chọn tự rút bằng tay trước ván. Nhịp 10 giây và chế độ tự rút hô đủ câu vè rồi mới báo số, các nhịp nhanh hơn chỉ hô số. Bóng và vé hiện số khi lời hô đọc tới số đó. Tắt Hô số để thấy số ngay.
 - Vé riêng có 9 hàng, mỗi hàng 5 số. Chạm vào ô đã được gọi để đánh dấu. Bấm vào lịch sử số để dò lại. Máy chủ giữ vé và dấu khi kết nối lại trong thời gian giữ ghế.
-- Ngay khi có hàng đủ 5 số đã gọi, hệ thống dừng rút tối đa 12 giây. Bấm Báo kinh sau khi đánh dấu đủ hàng để chốt sớm. Máy chủ tự chốt khi hết giờ và tính tất cả vé đủ hàng ở cùng lượt, kể cả khi chưa đánh dấu. Người thắng nhận 3 điểm và 4 xu, người khác nhận 1 xu.
+- Ngay khi có hàng đủ 5 số đã gọi, hệ thống dừng rút tối đa 18 giây khi hô đủ câu vè, 12 giây ở nhịp nhanh. Bấm Báo kinh sau khi đánh dấu đủ hàng để chốt sớm. Máy chủ tự chốt khi hết giờ và tính tất cả vé đủ hàng ở cùng lượt, kể cả khi chưa đánh dấu. Người thắng nhận 3 điểm và 4 xu, người khác nhận 1 xu.
 - Khi máy chủ local đang chạy, dùng `npm run test:loto` để thử vé, kết nối lại, phòng 100 kết nối mô phỏng và tự chốt. `npm run test:loto:ui` dùng hai phiên Chrome và ghi kết quả QA vào Neon nếu đã cấu hình. Chỉ chạy với nhánh phát triển.
+
+### Âm thanh hô số
+
+- `public/loto` có 90 đoạn hô, câu mở đầu và hai lớp nhạc nền lặp (trống bass và giai điệu). `loto-calls.json` giữ câu vè hiện trên màn hình và các mốc thời gian của từng đoạn. Sửa âm thanh thì tăng số phiên bản trong `caller.ts` để trình duyệt tải lại.
+- Lời vè và nhạc nền viết riêng cho GameHub. Giọng tổng hợp bằng VieNeu-TTS v3 Turbo (Apache-2.0), giọng có sẵn "Adam bựa".
 
 ## Hồ sơ khách và Neon
 
