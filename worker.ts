@@ -1,6 +1,15 @@
-import { deal, play, type Hands } from "./cards";
-import { avatars, canStart, turn, type State } from "./shared";
+import { deal, play, moves, schedule, type Hands } from "./cards";
+import {
+  avatars,
+  player,
+  defaults,
+  canStart,
+  turn,
+  type State,
+} from "./shared";
 type Env = { ROOMS: DurableObjectNamespace };
+// Local burst guard per Worker instance, independent of per-seat limits.
+const connections = new Map<string, { count: number; until: number }>();
 export default {
   fetch(req: Request, env: Env) {
     const code = new URL(req.url).pathname.match(
@@ -8,6 +17,28 @@ export default {
     )?.[1];
     if (!code || req.headers.get("Upgrade") !== "websocket")
       return new Response("Bad request", { status: 400 });
+    const origin = req.headers.get("Origin");
+    if (
+      origin &&
+      origin !== new URL(req.url).origin &&
+      origin !== "https://hfakeeeeee.github.io"
+    ) {
+      const devHost = new URL(req.url).hostname;
+      if (!["localhost", "127.0.0.1"].includes(devHost))
+        return new Response("Origin refused", { status: 403 });
+    }
+    const ip = req.headers.get("CF-Connecting-IP") || "local";
+    const now = Date.now();
+    if (connections.size >= 2048)
+      for (const [key, val] of connections)
+        if (val.until <= now) connections.delete(key);
+    let rate = connections.get(ip);
+    if (!rate || rate.until <= now) {
+      rate = { count: 0, until: now + 10000 };
+      if (connections.size < 2048) connections.set(ip, rate);
+    }
+    if (++rate.count > 150)
+      return new Response("Too many connections", { status: 429 });
     return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
   },
 };
@@ -16,6 +47,14 @@ const initial = (): Data => ({
   hands: {},
   sessions: {},
   state: {
+    host: "",
+    rules: { ...defaults },
+    history: [],
+    round: 0,
+    chain: 0,
+    event: "",
+    seq: 0,
+    chat: [],
     game: "cards",
     active: "",
     last: "",
@@ -33,9 +72,12 @@ export class Room {
   constructor(private ctx: DurableObjectState) {
     ctx.blockConcurrencyWhile(async () => {
       this.data = (await ctx.storage.get<Data>("room")) ?? initial();
+      if (!this.data.state.rules) this.data = initial();
     });
   }
   fetch() {
+    if (this.ctx.getWebSockets().length >= 16)
+      return new Response("Busy", { status: 429 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     this.ctx.setWebSocketAutoResponse(
@@ -46,10 +88,10 @@ export class Room {
   get s() {
     return this.data.state;
   }
-  save() {
+  save(chat = false) {
     const s = this.s;
-    s.version++;
-    if (!s.players.length) {
+    if (!chat) s.version++;
+    if (!s.players.some((p) => !p.bot)) {
       this.data = initial();
       this.ctx.storage.delete("room");
       this.ctx.storage.deleteAlarm();
@@ -96,27 +138,39 @@ export class Room {
     });
     this.data.hands = {};
     for (const p of this.s.players)
-      Object.assign(p, { roll: 0, ready: false, count: 0, skipped: false });
+      Object.assign(p, {
+        roll: 0,
+        ready: p.bot,
+        place: 0,
+        delta: 0,
+        notes: [],
+        count: 0,
+        skipped: false,
+      });
   }
+
   remove(id: string) {
-    const s = this.s;
-    const current = turn(s)?.id;
-    s.players = s.players.filter((p) => p.id !== id);
+    const s = this.s,
+      p = s.players.find((v) => v.id === id);
+    if (!p) return;
     delete this.data.sessions[id];
-    if (s.game === "cards") {
-      this.reset();
-      s.locked = false;
+    if (s.host === id)
+      s.host =
+        s.players.find((v) => !v.bot && !v.away && v !== p)?.id ??
+        s.players.find((v) => !v.bot && v !== p)?.id ??
+        "";
+    if (s.game === "cards" && s.phase !== "waiting") {
+      p.bot = true;
+      p.away = 0;
+      p.ready = true;
+      if (s.active === id) schedule(s);
       return;
     }
+    s.players = s.players.filter((v) => v.id !== id);
     if (s.players.length < 2) {
-      s.phase = "waiting";
-      s.deadline = 0;
+      this.reset();
       s.locked = false;
-      for (const p of s.players) {
-        p.roll = 0;
-        p.ready = false;
-      }
-    } else if (s.phase === "playing" && id === current) this.advance();
+    } else if (s.game === "dice" && s.phase === "playing") this.advance();
   }
   alarm() {
     const now = Date.now();
@@ -130,7 +184,11 @@ export class Room {
           s,
           this.data.hands,
           s.active,
-          s.table.length ? [] : [this.data.hands[s.active][0]],
+          s.players.find((v) => v.id === s.active)?.bot
+            ? (moves(this.data.hands[s.active], s)[0] ?? [])
+            : s.table.length
+              ? []
+              : [this.data.hands[s.active][0]],
         );
     }
     this.save();
@@ -147,6 +205,7 @@ export class Room {
   webSocketError(ws: WebSocket) {
     this.webSocketClose(ws);
   }
+  limits = new WeakMap<WebSocket, number[]>();
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const id = ws.deserializeAttachment();
     const fail = (error: string) => {
@@ -155,6 +214,10 @@ export class Room {
     };
     if (typeof raw !== "string" || raw.length > 1024)
       return fail("Tin nhắn quá dài");
+    const now = Date.now();
+    const recent = (this.limits.get(ws) ?? []).filter((t) => t > now - 2000);
+    if (recent.length >= 30) return fail("Thao tác quá nhanh");
+    this.limits.set(ws, [...recent, now]);
     let m;
     try {
       m = JSON.parse(raw);
@@ -164,7 +227,12 @@ export class Room {
     if (!m || typeof m.action !== "string") return fail("Lệnh không hợp lệ");
     const s = this.s;
     if (!id) {
-      let p = s.players.find((p) => this.data.sessions[p.id] === m.token);
+      let p = s.players.find(
+        (p) =>
+          !p.bot &&
+          typeof m.token === "string" &&
+          this.data.sessions[p.id] === m.token,
+      );
       if (!p) {
         if (m.action === "resume")
           return fail("Phiên đã hết hạn. Hãy vào lại phòng.");
@@ -188,16 +256,8 @@ export class Room {
         if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
           return fail("Tên này đã có trong phòng");
         if (!s.players.length) s.game = m.game === "dice" ? "dice" : "cards";
-        p = {
-          count: 0,
-          skipped: false,
-          id: crypto.randomUUID(),
-          name,
-          avatar: m.avatar,
-          ready: false,
-          roll: 0,
-          away: 0,
-        };
+        p = player(name, m.avatar);
+        if (!s.host) s.host = p.id;
         s.players.push(p);
         this.data.sessions[p.id] = crypto.randomUUID();
       } else {
@@ -214,7 +274,16 @@ export class Room {
     }
     const p = s.players.find((p) => p.id === id);
     if (!p) return fail("Phiên đã kết thúc");
-    const host = s.players[0] === p;
+    const host = s.host === id;
+    if (m.action === "chat") {
+      const text = typeof m.text === "string" ? m.text.trim() : "";
+      if (!text || text.length > 160)
+        return fail("Tin nhắn cần từ 1 đến 160 ký tự");
+      if (s.chat.filter((v) => v.id === id && v.at > now - 5000).length >= 4)
+        return fail("Hãy đợi một chút rồi gửi tiếp.");
+      s.chat = [...s.chat.slice(-29), { id, name: p.name, text, at: now }];
+      return this.save(true);
+    }
     if (m.action === "leave") {
       ws.serializeAttachment(null);
       this.remove(id);
@@ -223,6 +292,41 @@ export class Room {
     }
     if (m.version !== s.version)
       return fail("Phòng vừa cập nhật. Thử lại nhé.");
+    if (host && s.phase === "waiting") {
+      const target = s.players.find((v) => v.id === m.target && v !== p);
+      if (m.action === "kick" && target) {
+        for (const conn of this.ctx.getWebSockets())
+          if (conn.deserializeAttachment() === target.id) {
+            conn.serializeAttachment(null);
+            conn.close(4002, "removed");
+          }
+        this.remove(target.id);
+        return this.save();
+      }
+      if (m.action === "transfer" && target && !target.bot && !target.away) {
+        s.host = target.id;
+        p.ready = false;
+        return this.save();
+      }
+      if (m.action === "bot" && s.game === "cards" && s.players.length < 4) {
+        const i = Array.from({ length: 8 }, (_, i) => i).find(
+          (i) => !s.players.some((v) => v.name === "Máy " + (i + 1)),
+        )!;
+        s.players.push(player("Máy " + (i + 1), (i + 3) % 8, true));
+        return this.save();
+      }
+      if (m.action === "rules" && s.game === "cards") {
+        const { seconds, instant, penalties, chains } = m.rules ?? {};
+        if (
+          ![15, 30, 45, 60].includes(seconds) ||
+          ![instant, penalties, chains].every((v) => typeof v === "boolean")
+        )
+          return fail("Luật không hợp lệ");
+        s.rules = { seconds, instant, penalties, chains };
+        for (const v of s.players) v.ready = v.bot;
+        return this.save();
+      }
+    }
     if (m.action === "ready" && s.phase === "waiting" && !host)
       p.ready = !p.ready;
     else if (m.action === "lock" && host && s.phase === "waiting")

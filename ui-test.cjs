@@ -38,12 +38,12 @@ const { chromium } = require("playwright");
       cards,
       await m.locator(".hand button").allTextContents(),
     );
-    await m.waitForTimeout(500);
+    await m.waitForTimeout(1200);
     await m.screenshot({ path: "game.jpg", fullPage: true });
-    const first = (await a.locator(".board h2").innerText()).includes("bạn")
+    const first = (await a.locator(".console h2").innerText()).includes("bạn")
       ? a
       : m;
-    await first.locator(".hand button").first().click();
+    await btn(first, "Gợi ý");
     await btn(first, "Đánh bài");
     await btn(first === a ? m : a, "Bỏ lượt");
     console.log("UI pass");

@@ -50,11 +50,18 @@ async function room(game) {
   }
   await sync();
   async function act(c, name, extra = {}) {
+    if (name === "play") await wait(40);
+    c.error = null;
     const v = host.state.version;
     c.send(name, extra);
-    await until(() => host.state.version > v);
+    await until(() => host.state.version > v || c.error);
+    assert(!c.error, c.error);
     await sync();
   }
+  if (game === "cards")
+    await act(host, "rules", {
+      rules: { ...host.state.rules, instant: false },
+    });
   for (let round = 0; round < (game === "cards" ? 10 : 1); round++) {
     for (const c of clients.slice(1)) await act(c, "ready");
     await act(host, "start");
@@ -84,6 +91,12 @@ async function room(game) {
           cards: host.state.table.length ? [] : [c.hand[0]],
         });
       }
+      assert.equal(new Set(host.state.players.map((p) => p.place)).size, 4);
+      assert.equal(host.state.history.length, round + 1);
+      assert.equal(
+        host.state.players.reduce((t, p) => t + p.total, 0),
+        0,
+      );
       assert(clients.some((c) => !c.hand.length));
     } else for (const c of clients) await act(c, "roll");
     assert.equal(host.state.phase, "result");

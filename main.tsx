@@ -7,25 +7,18 @@ import {
   UsersRound,
   X,
   ArrowRight,
-  Copy,
-  Lock,
-  LockOpen,
-  Crown,
-  LogOut,
-  Dices,
   Volume2,
   VolumeX,
   CircleHelp,
-  Check,
   ChevronRight,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { Table } from "./Table";
 import "@fontsource-variable/nunito";
 
 import "./style.css";
-import { avatars, canStart, turn } from "./shared";
-import { beats, ranks, suits, sort } from "./cards";
-import { useRoom, initialCode, type Room } from "./connection";
+import { avatars } from "./shared";
+
+import { useRoom, initialCode } from "./connection";
 
 const games = [
   ["Tiến lên miền Nam", "2–4", "Đánh hết 13 lá bài trước đối thủ."],
@@ -92,8 +85,20 @@ function Rules() {
         không dùng 2 trong đôi thông.
       </p>
       <p>
-        Bỏ lượt phải chờ vòng mới. Hết 30 giây máy tự bỏ hoặc đánh lá thấp nhất
-        nếu mở vòng. Chưa áp dụng tới trắng và tính thối.
+        Bỏ lượt phải chờ vòng mới. Hết giờ máy tự bỏ hoặc đánh lá thấp nhất nếu
+        mở vòng. Khi người vừa về không bị chặn, người còn bài kế tiếp mở vòng.
+      </p>
+      <p>
+        Tới trắng với sảnh rồng, tứ quý heo, ba tứ quý, sáu đôi hoặc năm đôi
+        thông. Nếu trùng, ưu tiên tay có lá thấp nhất. Người thắng nhận 4 điểm
+        từ mỗi người còn lại.
+      </p>
+      <p>
+        Ván thường, hạng 2, 3, 4 lần lượt chuyển 1, 2, 3 điểm cho hạng nhất.
+        Cóng thêm 3 điểm. Thối hoặc bị chặt mất 1 cho heo đen, 2 cho heo đỏ, 3
+        cho ba đôi thông, 4 cho tứ quý, 5 cho bốn đôi thông. Thối tính cho người
+        cuối, ưu tiên tứ quý rồi xét dãy đôi. Chặt chồng cộng dồn mức phạt nếu
+        bật. Điểm chỉ dùng trong phòng.
       </p>
     </div>
   );
@@ -111,13 +116,29 @@ function App() {
   const [filter, select] = useState(0);
   const [sound, toggle] = useState(localStorage.sound !== "off");
   const audio = useRef<AudioContext | null>(null);
-  function beep() {
+  function beep(kind = "click") {
     if (!sound || !window.AudioContext) return;
     const a = (audio.current ??= new AudioContext());
     const osc = a.createOscillator(),
       g = a.createGain();
-    osc.frequency.setValueAtTime(610, a.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(980, a.currentTime + 0.07);
+    const hz =
+      kind === "deal"
+        ? 320
+        : kind === "pass"
+          ? 240
+          : kind === "win"
+            ? 1100
+            : kind === "cut"
+              ? 150
+              : kind === "play"
+                ? 440
+                : 610;
+    osc.type = kind === "cut" ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(hz, a.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(
+      kind === "pass" ? 90 : kind === "cut" ? 1200 : hz * 1.55,
+      a.currentTime + 0.09,
+    );
     g.gain.setValueAtTime(0.04, a.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.13);
     osc.connect(g).connect(a.destination);
@@ -126,7 +147,7 @@ function App() {
   }
   useEffect(() => {
     if (r.data) show("");
-  }, [r.data]);
+  }, [!!r.data]);
   const close = () => {
     if (!r.data) {
       setName(localStorage.nickname || "");
@@ -143,7 +164,11 @@ function App() {
   return (
     <div
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest("button")) beep();
+        if (
+          (e.target as HTMLElement).closest("button") &&
+          !(e.target as HTMLElement).closest(".hand")
+        )
+          beep();
       }}
     >
       <header>
@@ -184,7 +209,7 @@ function App() {
       <main>
         {!modal && error}
         {r.data ? (
-          <Table room={r} leave={() => show("leave")} />
+          <Table beep={beep} room={r} leave={() => show("leave")} />
         ) : (
           <>
             <div className="hero">
@@ -262,9 +287,7 @@ function App() {
           {modal === "leave" ? (
             <>
               <h2>Rời phòng?</h2>
-              <p>
-                Nếu bạn rời giữa ván Tiến lên, cả bàn sẽ quay lại phòng chờ.
-              </p>
+              <p>Nếu rời giữa ván Tiến lên, máy sẽ chơi tiếp thay bạn.</p>
               <button
                 className="primary"
                 onClick={() => {
@@ -400,226 +423,4 @@ function App() {
   );
 }
 
-function Card({ c }: { c: number }) {
-  return (
-    <span className={"card " + (c % 4 >= 2 ? "red" : "")}>
-      {ranks[Math.floor(c / 4)]}
-      <br />
-      {suits[c % 4]}
-    </span>
-  );
-}
-function Table({ room: r, leave }: { room: Room; leave: () => void }) {
-  const { state: s, hand } = r.data!;
-  const me = s.players.find((p) => p.id === r.id)!;
-  const host = me === s.players[0];
-  const [copied, copy] = useState(false);
-  const [chosen, pick] = useState<number[]>([]);
-  const [now, tick] = useState(Date.now());
-  const cards = s.game === "cards";
-  const waiting = s.phase === "waiting",
-    done = s.phase === "result";
-  const current = cards ? s.players.find((p) => p.id === s.active) : turn(s);
-  const myTurn = current === me;
-  const invite = new URL(location.href);
-  if (
-    import.meta.env.DEV &&
-    import.meta.env.DEV_LAN &&
-    ["localhost", "127.0.0.1"].includes(invite.hostname)
-  )
-    invite.hostname = import.meta.env.DEV_LAN;
-  const link = invite.href;
-  useEffect(() => {
-    const t = setInterval(() => tick(Date.now()), 500);
-    return () => clearInterval(t);
-  }, []);
-  useEffect(() => pick([]), [s.active, s.phase]);
-  const winning = cards
-    ? s.players.filter((p) => !p.count)
-    : s.players.filter(
-        (p) => p.roll === Math.max(...s.players.map((v) => v.roll)),
-      );
-  return (
-    <>
-      <div className="heading">
-        <h2>{cards ? "Tiến lên miền Nam" : "Tung xúc xắc"}</h2>
-        <button onClick={leave}>
-          <LogOut />
-          Rời phòng
-        </button>
-      </div>
-      <div className="room">
-        <section className="seats">
-          <h3>Người chơi · {s.players.length}/4</h3>
-          {s.players.map((p, i) => (
-            <div
-              key={p.id}
-              className={
-                "seat " + (!waiting && !done && p === current ? "active" : "")
-              }
-            >
-              <b>{avatars[p.avatar]}</b>
-              <div>
-                {p.name}
-                {p === me ? " (bạn)" : ""}
-                <small>
-                  {p.away
-                    ? "Mất kết nối"
-                    : waiting
-                      ? !i
-                        ? "Chủ phòng"
-                        : p.ready
-                          ? "Sẵn sàng"
-                          : "Đang chờ"
-                      : cards
-                        ? p.skipped
-                          ? "Bỏ lượt"
-                          : p.count + " lá"
-                        : p.roll
-                          ? p.roll + " điểm"
-                          : "Chờ tung"}
-                </small>
-              </div>
-              {!i && <Crown color="#ffcf54" />}
-            </div>
-          ))}
-          {waiting && host && (
-            <button onClick={() => r.send("lock")}>
-              {s.locked ? <Lock /> : <LockOpen />}
-              {s.locked ? "Mở khóa" : "Khóa phòng"}
-            </button>
-          )}
-        </section>
-        <section className="board">
-          {waiting ? (
-            <>
-              <h3>Mã phòng</h3>
-              <h2 className="code">{r.code}</h2>
-              {!s.locked && (
-                <>
-                  <QRCodeSVG value={link} size={144} marginSize={2} />
-                  <button
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(link);
-                        copy(true);
-                        setTimeout(() => copy(false), 2000);
-                      } catch {
-                        prompt("Sao chép liên kết", link);
-                      }
-                    }}
-                  >
-                    {copied ? <Check /> : <Copy />}
-                    {copied ? "Đã sao chép" : "Sao chép liên kết"}
-                  </button>
-                </>
-              )}
-              <p>
-                {s.players.length < 2
-                  ? "Cần ít nhất 2 người để bắt đầu."
-                  : canStart(s)
-                    ? "Cả bàn đã sẵn sàng."
-                    : "Đợi mọi người sẵn sàng."}
-              </p>
-              <button
-                className="primary"
-                disabled={host && !canStart(s)}
-                onClick={() => r.send(host ? "start" : "ready")}
-              >
-                {host ? "Bắt đầu" : me.ready ? "Hủy sẵn sàng" : "Sẵn sàng"}
-              </button>
-            </>
-          ) : done ? (
-            <>
-              <Crown color="gold" size={56} />
-              <h2>{winning.map((p) => p.name).join(", ")} thắng!</h2>
-              {host ? (
-                <button className="primary" onClick={() => r.send("reset")}>
-                  Về phòng chờ
-                </button>
-              ) : (
-                <p>Chờ chủ phòng mở ván mới.</p>
-              )}
-            </>
-          ) : (
-            <>
-              <h2>
-                {myTurn ? "Lượt của bạn" : "Lượt của " + current?.name} ·{" "}
-                {Math.max(0, Math.ceil((s.deadline - now) / 1000))}s
-              </h2>
-              {cards ? (
-                <>
-                  <p>
-                    {s.last
-                      ? "Bài của " +
-                        s.players.find((v) => v.id === s.last)?.name
-                      : s.first !== null
-                        ? "Mở vòng bằng bộ chứa " +
-                          ranks[Math.floor(s.first / 4)] +
-                          suits[s.first % 4]
-                        : "Vòng mới"}
-                  </p>
-                  <div className="hand">
-                    {s.table.map((c) => (
-                      <Card key={c} c={c} />
-                    ))}
-                  </div>
-                  <h3>Bài của bạn</h3>
-                  <div className="hand">
-                    {hand.map((c) => (
-                      <button
-                        key={c}
-                        aria-pressed={chosen.includes(c)}
-                        onClick={() =>
-                          pick(
-                            chosen.includes(c)
-                              ? chosen.filter((v) => v !== c)
-                              : [...chosen, c].sort(sort),
-                          )
-                        }
-                      >
-                        <Card c={c} />
-                      </button>
-                    ))}
-                  </div>
-                  <div className="actions">
-                    <button
-                      disabled={!myTurn || !s.table.length}
-                      onClick={() => r.send("play", [])}
-                    >
-                      Bỏ lượt
-                    </button>
-                    <button
-                      className="primary"
-                      disabled={
-                        !myTurn ||
-                        !beats(chosen, s.table) ||
-                        (s.first !== null && !chosen.includes(s.first))
-                      }
-                      onClick={() => r.send("play", chosen)}
-                    >
-                      Đánh bài
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <Dices size={76} />
-                  <p>Mỗi người tung một lần. Điểm cao nhất thắng.</p>
-                  <button
-                    disabled={!myTurn}
-                    className="primary"
-                    onClick={() => r.send("roll")}
-                  >
-                    Tung xúc xắc
-                  </button>
-                </>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-    </>
-  );
-}
 createRoot(document.getElementById("root")!).render(<App />);

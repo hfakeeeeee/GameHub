@@ -68,6 +68,11 @@ export function useRoom() {
     ws.onclose = (e) => {
       clearInterval(timer);
       if (ws !== socket.current) return;
+      if (e.code === 4002) {
+        warn("Chủ phòng đã mời bạn ra khỏi phòng.");
+        stop();
+        return;
+      }
       if (e.code === 4000 || e.code === 4001 || e.code === 1000) {
         if (e.code === 4001) warn("Ghế này đã mở ở tab khác.");
         stop();
@@ -92,10 +97,21 @@ export function useRoom() {
       socket.current = null;
     };
   }, []);
-  function send(action: string, cards?: number[]) {
+  function send(
+    action: string,
+    cards?: number[],
+    extra: Record<string, unknown> = {},
+  ) {
     const ws = socket.current;
     if (ws?.readyState === 1)
-      ws.send(JSON.stringify({ action, version: data?.state.version, cards }));
+      ws.send(
+        JSON.stringify({
+          ...extra,
+          action,
+          version: data?.state.version,
+          cards,
+        }),
+      );
     if (action === "leave") {
       sessionStorage.removeItem("key" + code);
       stop();

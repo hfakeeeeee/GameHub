@@ -366,92 +366,6 @@ p {
   padding: 10px 20px;
   z-index: 10;
 }
-.room {
-  display: grid;
-  grid-template-columns: 285px 1fr;
-  gap: 20px;
-}
-.room section {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-}
-.seat {
-  margin: 14px 0;
-  padding: 12px;
-  background: #252b45;
-  border-radius: 14px;
-  overflow-wrap: anywhere;
-}
-.seat.active {
-  outline: 2px solid var(--yellow);
-}
-.seat svg {
-  margin-left: auto;
-  flex-shrink: 0;
-}
-small {
-  display: block;
-}
-.room .board {
-  display: flex;
-  min-width: 0;
-  text-align: center;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  background: radial-gradient(ellipse at top, #233577, #161c35);
-  min-height: 440px;
-  overflow-wrap: anywhere;
-}
-.code {
-  letter-spacing: 5px;
-  font-size: 38px;
-  color: var(--yellow);
-}
-.hand {
-  display: flex;
-  justify-content: center;
-  max-width: 100%;
-  min-height: 78px;
-  gap: 3px;
-  margin: 8px 0;
-}
-.hand button {
-  padding: 0;
-  min-width: 0;
-  background: none;
-  justify-content: flex-start;
-}
-.card {
-  display: block;
-  flex: 0 1 53px;
-  min-width: 0;
-  text-align: left;
-  width: 53px;
-  height: 78px;
-  padding: 6px;
-  color: #121833;
-  border-radius: 7px;
-  background: white;
-  box-shadow: 0 3px 9px #04051250;
-  font-size: 21px;
-  font-weight: 950;
-  line-height: 1;
-  animation: enter 0.3s;
-}
-button .card {
-  flex-shrink: 0;
-}
-.card.red {
-  color: #dd2641;
-}
-.hand button[aria-pressed="true"] {
-  transform: translateY(-14px);
-  outline: 3px solid var(--yellow);
-  z-index: 1;
-}
 @keyframes enter {
   from {
     opacity: 0;
@@ -467,18 +381,9 @@ button .card {
   .grid {
     grid-template-columns: repeat(3, 1fr);
   }
-  .room {
-    grid-template-columns: 235px 1fr;
-  }
-  .room section {
-    padding: 15px;
-  }
   .actions button {
     padding: 13px 16px;
     font-size: 15px;
-  }
-  .hand button:not(:last-child) {
-    max-width: calc((100% - 53px) / 12 - 3px);
   }
 }
 @media (max-width: 800px) {
@@ -521,40 +426,6 @@ button .card {
   }
   .tabs button {
     padding: 6px 12px;
-  }
-  .room {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .seats {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 7px;
-  }
-  .seats h3 {
-    width: 100%;
-    font-size: 15px;
-  }
-  .seat {
-    margin: 0;
-    font-size: 13px;
-    gap: 5px;
-    padding: 7px;
-    flex: 1 0 45%;
-  }
-  .seat svg {
-    width: 15px;
-  }
-  .seat b {
-    width: 29px;
-    height: 29px;
-    font-size: 19px;
-  }
-  .room .board {
-    min-height: 340px;
-    gap: 11px;
   }
 }
 @media (max-width: 640px) {
@@ -617,32 +488,6 @@ button .card {
   .heading {
     margin-bottom: 14px;
   }
-  .hand {
-    gap: 0;
-    min-height: 60px;
-    width: 100%;
-  }
-  .card {
-    font-size: 16px;
-    width: 36px;
-    flex-basis: 36px;
-    padding: 5px 1px;
-    height: 60px;
-    border-radius: 5px;
-    letter-spacing: -1px;
-  }
-  .hand button:not(:last-child) {
-    max-width: calc((100% - 36px) / 12);
-  }
-  .hand button[aria-pressed="true"] {
-    z-index: auto;
-  }
-  .hand button[aria-pressed="true"] .card {
-    background: #fff2b1;
-  }
-  .board p {
-    margin: 5px 0;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -653,14 +498,7 @@ button .card {
 html {
   background: #0d1020;
 }
-@media (min-width: 641px) {
-  .hand {
-    width: 100%;
-  }
-  .hand button:not(:last-child) {
-    max-width: calc((100% - 53px) / 12 - 3px);
-  }
-}
+
 @media (max-width: 640px) {
   .scene {
     right: -14%;

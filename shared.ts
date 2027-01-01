@@ -1,4 +1,24 @@
+export type Rules = {
+  seconds: number;
+  instant: boolean;
+  penalties: boolean;
+  chains: boolean;
+};
+export type Result = {
+  name: string;
+  place: number;
+  delta: number;
+  total: number;
+  notes: string[];
+};
+export type Round = { number: number; rows: Result[]; reason: string };
 export type Player = {
+  bot: boolean;
+  place: number;
+  total: number;
+  delta: number;
+  notes: string[];
+
   id: string;
   name: string;
   avatar: number;
@@ -9,6 +29,15 @@ export type Player = {
   skipped: boolean;
 };
 export type State = {
+  host: string;
+  rules: Rules;
+  history: Round[];
+  round: number;
+  chain: number;
+  event: string;
+  seq: number;
+  chat: { id: string; name: string; text: string; at: number }[];
+
   game: "cards" | "dice";
   active: string;
   first: number | null;
@@ -27,6 +56,30 @@ export function turn(s: State) {
 export function canStart(s: State) {
   return (
     s.players.length >= 2 &&
-    s.players.every((p, i) => !p.away && (!i || p.ready))
+    s.players.every((p) => !p.away && (p.id === s.host || p.ready))
   );
 }
+export function player(name: string, avatar: number, bot = false): Player {
+  return {
+    id: crypto.randomUUID(),
+    name,
+    avatar,
+    bot,
+    ready: bot,
+    away: 0,
+    roll: 0,
+    count: 0,
+    skipped: false,
+    total: 0,
+    delta: 0,
+    notes: [],
+    place: 0,
+  };
+}
+export const defaults: Rules = {
+  seconds: 30,
+  instant: true,
+  penalties: true,
+  chains: true,
+};
+export const reactions = ["👏", "😂", "🔥", "😎", "🤯", "💔"];
