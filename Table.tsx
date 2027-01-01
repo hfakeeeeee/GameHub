@@ -584,6 +584,7 @@ export function Table(props: Props) {
   };
   const current = turn(s);
   const result = s.history[0];
+  const profile = r.data!.profile;
   const me = s.players.find((p) => p.id === r.id)!;
   return (
     <div className="game">
@@ -664,7 +665,8 @@ export function Table(props: Props) {
               {cards && (
                 <>
                   <button className="reward" onClick={() => open("shop")}>
-                    <Coins />+{me.earned} xu · Chọn khung avatar
+                    <Coins />+{me.earned} xu ·{" "}
+                    {profile?.pending ? "Đang đồng bộ…" : "Chọn khung avatar"}
                   </button>
                   <Scores round={result} />
                 </>
@@ -732,13 +734,30 @@ export function Table(props: Props) {
               <div className="shop">
                 <p>
                   Bạn có <strong>{me.coins} xu</strong>. Mỗi ván nhận 1 xu và
-                  thêm 1 xu cho mỗi điểm dương. Xu và khung chỉ dùng ở ghế này
-                  trong phòng.
+                  thêm 1 xu cho mỗi điểm dương.
+                  {profile
+                    ? " Xu và khung theo hồ sơ khách trên trình duyệt này qua các phòng. Xóa dữ liệu trang sẽ mất quyền truy cập hồ sơ."
+                    : " Xu và khung chỉ dùng ở ghế này trong phòng."}
                 </p>
+                {profile && (
+                  <div className="career">
+                    <h3>Tiến lên · Tất cả phòng</h3>
+                    <p>
+                      {profile.games} ván · {profile.wins} thắng ·{" "}
+                      {signed(profile.points)} điểm
+                    </p>
+                    {profile.pending && (
+                      <p role="status">
+                        Đang lưu kết quả. Bạn có thể tiếp tục chơi.
+                      </p>
+                    )}
+                  </div>
+                )}
                 {frames.map((f, i) => (
                   <button
                     key={f.name}
                     disabled={
+                      profile?.pending ||
                       i === me.frame ||
                       (!me.owned.includes(i) && me.coins < f.cost)
                     }

@@ -100,8 +100,8 @@ function Rules() {
         cho ba đôi thông, 4 cho tứ quý, 5 cho bốn đôi thông. Thối tính cho người
         cuối, ưu tiên tứ quý rồi xét dãy đôi. Chặt chồng cộng dồn mức phạt nếu
         bật. Điểm chỉ dùng trong phòng. Mỗi ván bạn nhận 1 xu cộng phần điểm
-        dương để mở khung avatar. Xu hết hiệu lực khi rời ghế và không thể mua,
-        tặng hay đổi ra tiền.
+        dương để mở khung avatar. Mở Kho xu để xem phạm vi lưu. Xu không thể
+        mua, tặng hay đổi ra tiền.
       </p>
     </div>
   );

@@ -12,6 +12,16 @@ export default defineConfig({
   define: { "import.meta.env.DEV_LAN": JSON.stringify(lan || "") },
   base: "/GameHub/",
   server: {
+    fs: {
+      deny: [
+        ".env",
+        ".env.*",
+        "*.{crt,pem}",
+        "**/.git/**",
+        "**/.dev.vars*",
+        "**/.wrangler/**",
+      ],
+    },
     proxy: {
       "/rooms/": {
         target: "http://127.0.0.1:8787",

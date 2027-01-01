@@ -113,7 +113,7 @@ async function room(game) {
       await act(winner, "frame", { index: 1 });
       await act(winner, "frame", { index: 1 });
       assert.equal(
-        host.state.players.find((p) => p.id === winner.id).coins,
+        winner.state.players.find((p) => p.id === winner.id).coins,
         amount - 2,
       );
     }

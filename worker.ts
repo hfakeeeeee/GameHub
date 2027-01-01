@@ -9,7 +9,15 @@ import {
   turn,
   type State,
 } from "./shared";
-type Env = { ROOMS: DurableObjectNamespace };
+import {
+  guestHash,
+  loadProfile,
+  settle,
+  equip,
+  type Profile,
+  type Settlement,
+} from "./profiles";
+type Env = { ROOMS: DurableObjectNamespace; DATABASE_URL?: string };
 // Local burst guard per Worker instance, independent of per-seat limits.
 const connections = new Map<string, { count: number; until: number }>();
 export default {
@@ -44,8 +52,17 @@ export default {
     return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
   },
 };
-type Data = { hands: Hands; state: State; sessions: Record<string, string> };
+type Account = { hash: string; games: number; wins: number; points: number };
+type Data = {
+  accounts: Record<string, Account>;
+  recorded: number;
+  hands: Hands;
+  state: State;
+  sessions: Record<string, string>;
+};
 const initial = (): Data => ({
+  accounts: {},
+  recorded: 0,
   hands: {},
   sessions: {},
   state: {
@@ -75,10 +92,19 @@ const initial = (): Data => ({
 });
 export class Room {
   data = initial();
-  constructor(private ctx: DurableObjectState) {
+  private queue: Settlement[] = [];
+  private retryAt = 0;
+  private retries = 0;
+  constructor(
+    private ctx: DurableObjectState,
+    private env: Env,
+  ) {
     ctx.blockConcurrencyWhile(async () => {
       this.data = (await ctx.storage.get<Data>("room")) ?? initial();
       if (!this.data.state.rules) this.data = initial();
+      this.data.accounts ??= {};
+      this.data.recorded ??= this.s.round;
+      this.queue = (await ctx.storage.get<Settlement[]>("settlements")) ?? [];
       // Preserve sessions and hands when a pre-upgrade room wakes up.
       const s = this.s;
       if (!s.trick) {
@@ -103,30 +129,120 @@ export class Room {
   get s() {
     return this.data.state;
   }
+  private setAccount(
+    p: State["players"][number],
+    hash: string,
+    profile: Profile,
+  ) {
+    const { coins, frame, owned, games, wins, points } = profile;
+    Object.assign(p, { coins, frame, owned });
+    this.data.accounts[p.id] = { hash, games, wins, points };
+  }
+  private enqueue() {
+    const s = this.s;
+    if (
+      s.game !== "cards" ||
+      s.phase !== "result" ||
+      s.round <= this.data.recorded
+    )
+      return;
+    this.data.recorded = s.round;
+    const rows = s.players.flatMap((p) => {
+      const account = this.data.accounts[p.id];
+      return account && !p.bot
+        ? [
+            {
+              guest_hash: account.hash,
+              place: p.place,
+              delta: p.delta,
+              earned: p.earned,
+            },
+          ]
+        : [];
+    });
+    if (rows.length) {
+      this.queue.push({
+        match: crypto.randomUUID(),
+        at: new Date().toISOString(),
+        rows,
+      });
+      this.ctx.storage.put("settlements", this.queue);
+    }
+  }
+  private async flush() {
+    const batch = this.queue[0];
+    if (!batch || !this.env.DATABASE_URL || Date.now() < this.retryAt) return;
+    try {
+      const balances = await settle(this.env.DATABASE_URL, batch);
+      this.queue.shift();
+      if (this.queue.length) this.ctx.storage.put("settlements", this.queue);
+      else this.ctx.storage.delete("settlements");
+      this.retries = this.retryAt = 0;
+      for (const p of this.s.players) {
+        const hash = this.data.accounts[p.id]?.hash;
+        const row = balances.find((b) => b.guest_hash === hash);
+        if (
+          row &&
+          !this.queue.some((b) => b.rows.some((r) => r.guest_hash === hash))
+        )
+          this.setAccount(p, row.guest_hash, row);
+      }
+    } catch {
+      this.retryAt =
+        Date.now() + Math.min(300000, 2000 * 2 ** Math.min(this.retries++, 8));
+      console.warn("GameHub: retrying pending results");
+    }
+  }
   save(chat = false) {
+    this.enqueue();
     const s = this.s;
     if (!chat) s.version++;
     if (!s.players.some((p) => !p.bot)) {
       this.data = initial();
       this.ctx.storage.delete("room");
-      this.ctx.storage.deleteAlarm();
+      if (this.queue.length && this.env.DATABASE_URL)
+        this.ctx.storage.setAlarm(Math.max(Date.now() + 50, this.retryAt));
+      else this.ctx.storage.deleteAlarm();
       return;
     }
     this.ctx.storage.put("room", this.data);
     const next = Math.min(
-      ...[s.deadline, ...s.players.map((p) => p.away)].filter(Boolean),
+      ...[
+        this.queue.length && this.env.DATABASE_URL
+          ? Math.max(Date.now() + 50, this.retryAt)
+          : 0,
+        s.deadline,
+        ...s.players.map((p) => p.away),
+      ].filter(Boolean),
     );
     if (isFinite(next)) this.ctx.storage.setAlarm(next);
     else this.ctx.storage.deleteAlarm();
 
-    for (const ws of this.ctx.getWebSockets())
-      if (ws.deserializeAttachment() && ws.readyState === 1)
-        ws.send(
-          JSON.stringify({
-            state: s,
-            hand: this.data.hands[ws.deserializeAttachment()] ?? [],
-          }),
-        );
+    for (const ws of this.ctx.getWebSockets()) {
+      const id = ws.deserializeAttachment();
+      if (!id || ws.readyState !== 1) continue;
+      const a = this.data.accounts[id];
+      const profile = a
+        ? {
+            games: a.games,
+            wins: a.wins,
+            points: a.points,
+            pending: this.queue.some((b) =>
+              b.rows.some((r) => r.guest_hash === a.hash),
+            ),
+          }
+        : null;
+      const players = s.players.map((p) =>
+        p.id === id ? p : { ...p, owned: [], coins: 0 },
+      );
+      ws.send(
+        JSON.stringify({
+          state: { ...s, players },
+          profile,
+          hand: this.data.hands[id] ?? [],
+        }),
+      );
+    }
   }
   advance() {
     this.s.deadline = turn(this.s) ? Date.now() + 20000 : 0;
@@ -173,6 +289,7 @@ export class Room {
       p = s.players.find((v) => v.id === id);
     if (!p) return;
     delete this.data.sessions[id];
+    delete this.data.accounts[id];
     if (s.host === id)
       s.host =
         s.players.find((v) => !v.bot && !v.away && v !== p)?.id ??
@@ -192,25 +309,29 @@ export class Room {
     } else if (s.game === "dice" && s.phase === "playing") this.advance();
   }
   alarm() {
-    const now = Date.now();
-    for (const p of this.s.players)
-      if (p.away && p.away <= now) this.remove(p.id);
-    if (this.s.deadline && this.s.deadline <= now) {
-      const s = this.s;
-      if (s.game === "dice") this.roll();
-      else
-        play(
-          s,
-          this.data.hands,
-          s.active,
-          s.players.find((v) => v.id === s.active)?.bot
-            ? (moves(this.data.hands[s.active], s)[0] ?? [])
-            : s.table.length
-              ? []
-              : [this.data.hands[s.active][0]],
-        );
-    }
-    this.save();
+    return this.ctx.blockConcurrencyWhile(async () => {
+      await this.flush();
+      const now = Date.now();
+      const expired = this.s.players.filter((p) => p.away && p.away <= now);
+      for (const p of expired) this.remove(p.id);
+      const due = this.s.deadline && this.s.deadline <= now;
+      if (due) {
+        const s = this.s;
+        if (s.game === "dice") this.roll();
+        else
+          play(
+            s,
+            this.data.hands,
+            s.active,
+            s.players.find((v) => v.id === s.active)?.bot
+              ? (moves(this.data.hands[s.active], s)[0] ?? [])
+              : s.table.length
+                ? []
+                : [this.data.hands[s.active][0]],
+          );
+      }
+      this.save(!due && !expired.length);
+    });
   }
   webSocketClose(ws: WebSocket) {
     const id = ws.deserializeAttachment();
@@ -226,6 +347,11 @@ export class Room {
   }
   limits = new WeakMap<WebSocket, number[]>();
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      await this.handle(ws, raw);
+    });
+  }
+  private async handle(ws: WebSocket, raw: string | ArrayBuffer) {
     const id = ws.deserializeAttachment();
     const fail = (error: string) => {
       ws.send(JSON.stringify({ error }));
@@ -274,8 +400,35 @@ export class Room {
           return fail("Kiểm tra tên và avatar");
         if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
           return fail("Tên này đã có trong phòng");
-        if (!s.players.length) s.game = m.game === "dice" ? "dice" : "cards";
         p = player(name, m.avatar);
+        const game = s.players.length
+          ? s.game
+          : m.game === "dice"
+            ? "dice"
+            : "cards";
+        if (
+          game === "cards" &&
+          this.env.DATABASE_URL &&
+          m.guest !== undefined
+        ) {
+          try {
+            if (typeof m.guest !== "string")
+              return fail("Phiên khách không hợp lệ");
+            const hash = await guestHash(m.guest);
+            if (Object.values(this.data.accounts).some((a) => a.hash === hash))
+              return fail("Hồ sơ đã có ghế trong phòng này.");
+            const profile = await loadProfile(
+              this.env.DATABASE_URL,
+              hash,
+              name,
+              m.avatar,
+            );
+            this.setAccount(p, hash, profile);
+          } catch {
+            return fail("Chưa tải được hồ sơ. Vui lòng thử lại.");
+          }
+        }
+        s.game = game;
         if (!s.host) s.host = p.id;
         s.players.push(p);
         this.data.sessions[p.id] = crypto.randomUUID();
@@ -314,6 +467,29 @@ export class Room {
     if (m.action === "frame" && s.game === "cards" && s.phase !== "playing") {
       const item = Number.isInteger(m.index) && frames[m.index];
       if (!item) return fail("Khung không hợp lệ");
+      const account = this.data.accounts[id];
+      if (account) {
+        if (
+          !this.env.DATABASE_URL ||
+          this.queue.some((b) =>
+            b.rows.some((r) => r.guest_hash === account.hash),
+          )
+        )
+          return fail("Đang lưu kết quả, vui lòng thử lại.");
+        try {
+          const updated = await equip(
+            this.env.DATABASE_URL,
+            account.hash,
+            m.index,
+            item.cost,
+          );
+          if (!updated) return fail("Chưa đủ xu");
+          this.setAccount(p, account.hash, updated);
+          return this.save();
+        } catch {
+          return fail("Chưa cập nhật được ví. Hãy thử lại.");
+        }
+      }
       if (!p.owned.includes(m.index)) {
         if (p.coins < item.cost) return fail("Chưa đủ xu");
         p.coins -= item.cost;

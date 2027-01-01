@@ -1,6 +1,27 @@
 import { useState, useRef, useEffect } from "react";
 import type { State } from "./shared";
-type Snapshot = { state: State; hand: number[] };
+type Snapshot = {
+  state: State;
+  hand: number[];
+  profile?: {
+    games: number;
+    wins: number;
+    points: number;
+    pending: boolean;
+  } | null;
+};
+// A random browser credential is independent of the display name and room code.
+function guestKey() {
+  const key = "gamehub.guest.v1";
+  let value = localStorage.getItem(key);
+  if (!value) {
+    value = Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) =>
+      v.toString(16).padStart(2, "0"),
+    ).join("");
+    localStorage.setItem(key, value);
+  }
+  return value;
+}
 export const initialCode =
   location.hash.match(/^#\/join\/([A-Z2-9]{6})$/)?.[1] || "";
 export function useRoom() {
@@ -38,6 +59,10 @@ export function useRoom() {
       ws.send(
         JSON.stringify({
           ...params,
+          guest:
+            params.action === "resume" || !window.isSecureContext
+              ? undefined
+              : guestKey(),
           token: params.action === "resume" ? token : null,
         }),
       );
