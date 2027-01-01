@@ -2,7 +2,7 @@
 
 **Mục tiêu** — Đồng nghiệp tại văn phòng hoặc từ xa mở một đường dẫn, vào phòng bằng tên hiển thị và chơi ngay trên điện thoại hoặc máy tính.
 
-**Phạm vi đã chốt** — Sáu trò chơi miễn phí. Điểm và chip chỉ tồn tại trong trận, đặt lại khi bắt đầu trận mới. Không nạp, rút, mua bán, tặng chip hoặc quy đổi thành phần thưởng có giá trị. Bầu cua để sau.
+**Phạm vi đã chốt** — Sáu trò chơi miễn phí. Điểm cộng dồn theo ghế trong phòng. Tiến lên và Lô tô thưởng xu để mở khung avatar, xu và thống kê lưu theo hồ sơ khách trên Neon. Chip của Blackjack và Poker chỉ tồn tại trong trận, đặt lại khi bắt đầu trận mới. Không nạp, rút, mua bán, tặng xu, chip hoặc quy đổi thành phần thưởng có giá trị. Bầu cua để sau.
 
 ## 1. Bản dùng trong sự kiện
 
@@ -44,7 +44,7 @@ Sau bản sự kiện, hoàn thiện từng trò qua một vòng kiểm thử lu
 - **Máy chủ** — Thử Cloudflare Workers với WebSocket và một Durable Object cho mỗi phòng. Đo độ trễ, chi phí và khả năng phục hồi trong tuần 1 trước khi chốt. Lưu trạng thái trận sau mỗi hành động hợp lệ để phục hồi khi tiến trình khởi động lại.
 - **Phòng** — Quản lý ghế, phiên khách, quyền điều phối, thời hạn lượt và chơi lại. Mã phòng dùng để tham gia. Máy chủ cấp khóa phiên riêng để lấy lại ghế. Mất mạng giữ ghế 90 giây theo đề xuất, hết lượt áp dụng hành động mặc định từng game. Người dẫn dự phòng có thể tiếp quản.
 - **Luật** — Mỗi game có mô-đun TypeScript riêng cho khởi tạo, kiểm tra hành động, chuyển trạng thái, lọc dữ liệu theo người xem và kết quả. Máy chủ xáo bài, rút số, tung xúc xắc và tính điểm. Mỗi lệnh có mã duy nhất và phiên bản trạng thái để chống xử lý hai lần.
-- **Dữ liệu** — Tách dữ liệu công khai, bài hoặc vé cá nhân và quyền host ngay trên máy chủ. Không ghi khóa phiên hay bài riêng vào log. Giới hạn tần suất tạo phòng, nhập mã và gửi biểu cảm. Dọn phòng hết hạn. Chưa cần tài khoản, Neon, bảng xếp hạng dài hạn hay voice chat.
+- **Dữ liệu** — Tách dữ liệu công khai, bài hoặc vé cá nhân và quyền host ngay trên máy chủ. Không ghi khóa phiên hay bài riêng vào log. Giới hạn tần suất tạo phòng, nhập mã và gửi biểu cảm. Dọn phòng hết hạn. Neon chỉ lưu hồ sơ khách ẩn danh và kết quả từng ván, chi tiết trong README. Lệnh gọi Neon không được chặn các thao tác khác của phòng. Chưa cần tài khoản đăng nhập, bảng xếp hạng dài hạn hay voice chat.
 
 Tham khảo luồng sẵn sàng và vào lại phòng trong `Werewolf/src/state/room.tsx`, cách theo dõi kết nối trong `youtube-streaming/src/lib/firebase.ts`. Viết kiểm thử riêng cho phiên khách và quyền xem bài trước khi dùng chung cho nhiều trò.
 

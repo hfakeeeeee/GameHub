@@ -1,3 +1,11 @@
+import {
+  settings,
+  speeds,
+  startLoto,
+  draw,
+  finishLoto,
+  type Slips,
+} from "./loto";
 import { deal, play, moves, schedule, type Hands } from "./cards";
 import {
   avatars,
@@ -54,6 +62,7 @@ export default {
 };
 type Account = { hash: string; games: number; wins: number; points: number };
 type Data = {
+  slips: Slips;
   accounts: Record<string, Account>;
   recorded: number;
   hands: Hands;
@@ -61,6 +70,7 @@ type Data = {
   sessions: Record<string, string>;
 };
 const initial = (): Data => ({
+  slips: {},
   accounts: {},
   recorded: 0,
   hands: {},
@@ -95,6 +105,10 @@ export class Room {
   private queue: Settlement[] = [];
   private retryAt = 0;
   private retries = 0;
+  private flushing = false;
+  private settled = 0;
+  // Sockets waiting for Neon. The room keeps handling everyone else meanwhile.
+  private waiting = new WeakSet<WebSocket>();
   constructor(
     private ctx: DurableObjectState,
     private env: Env,
@@ -103,6 +117,7 @@ export class Room {
       this.data = (await ctx.storage.get<Data>("room")) ?? initial();
       if (!this.data.state.rules) this.data = initial();
       this.data.accounts ??= {};
+      this.data.slips ??= {};
       this.data.recorded ??= this.s.round;
       this.queue = (await ctx.storage.get<Settlement[]>("settlements")) ?? [];
       // Preserve sessions and hands when a pre-upgrade room wakes up.
@@ -117,7 +132,7 @@ export class Room {
     });
   }
   fetch() {
-    if (this.ctx.getWebSockets().length >= 16)
+    if (this.ctx.getWebSockets().length >= 112)
       return new Response("Busy", { status: 429 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
@@ -141,7 +156,7 @@ export class Room {
   private enqueue() {
     const s = this.s;
     if (
-      s.game !== "cards" ||
+      s.game === "dice" ||
       s.phase !== "result" ||
       s.round <= this.data.recorded
     )
@@ -162,6 +177,7 @@ export class Room {
     });
     if (rows.length) {
       this.queue.push({
+        game: s.game === "loto" ? "loto" : "tien-len",
         match: crypto.randomUUID(),
         at: new Date().toISOString(),
         rows,
@@ -171,10 +187,21 @@ export class Room {
   }
   private async flush() {
     const batch = this.queue[0];
-    if (!batch || !this.env.DATABASE_URL || Date.now() < this.retryAt) return;
+    if (
+      !batch ||
+      this.flushing ||
+      !this.env.DATABASE_URL ||
+      Date.now() < this.retryAt
+    )
+      return;
+    this.flushing = true;
+    // Outlasts the query timeout, so the alarm set by save() only retries
+    // when this instance was evicted before the query finished.
+    this.retryAt = Date.now() + 10000;
     try {
       const balances = await settle(this.env.DATABASE_URL, batch);
       this.queue.shift();
+      this.settled++;
       if (this.queue.length) this.ctx.storage.put("settlements", this.queue);
       else this.ctx.storage.delete("settlements");
       this.retries = this.retryAt = 0;
@@ -192,6 +219,8 @@ export class Room {
         Date.now() + Math.min(300000, 2000 * 2 ** Math.min(this.retries++, 8));
       console.warn("GameHub: retrying pending results");
     }
+    this.flushing = false;
+    this.save(true);
   }
   save(chat = false) {
     this.enqueue();
@@ -218,6 +247,32 @@ export class Room {
     if (isFinite(next)) this.ctx.storage.setAlarm(next);
     else this.ctx.storage.deleteAlarm();
 
+    const roster =
+      s.game === "loto"
+        ? s.players.map(
+            ({
+              id,
+              name,
+              avatar,
+              away,
+              ready,
+              frame,
+              total,
+              place,
+              earned,
+            }) => ({
+              id,
+              name,
+              avatar,
+              away,
+              ready,
+              frame,
+              total,
+              place,
+              earned,
+            }),
+          )
+        : null;
     for (const ws of this.ctx.getWebSockets()) {
       const id = ws.deserializeAttachment();
       if (!id || ws.readyState !== 1) continue;
@@ -232,14 +287,18 @@ export class Room {
             ),
           }
         : null;
-      const players = s.players.map((p) =>
-        p.id === id ? p : { ...p, owned: [], coins: 0 },
-      );
+      const players = roster
+        ? roster.map((p, i) => (p.id === id ? s.players[i] : p))
+        : s.players.map((p) =>
+            p.id === id ? p : { ...p, owned: [], coins: 0 },
+          );
       ws.send(
         JSON.stringify({
           state: { ...s, players },
           profile,
           hand: this.data.hands[id] ?? [],
+          slip: this.data.slips[id],
+          serverTime: Date.now(),
         }),
       );
     }
@@ -271,6 +330,11 @@ export class Room {
       first: null,
     });
     this.data.hands = {};
+    this.data.slips = {};
+    if (this.s.loto) {
+      const { auto, seconds } = this.s.loto;
+      this.s.loto = { ...settings(), auto, seconds };
+    }
     for (const p of this.s.players)
       Object.assign(p, {
         roll: 0,
@@ -289,6 +353,7 @@ export class Room {
       p = s.players.find((v) => v.id === id);
     if (!p) return;
     delete this.data.sessions[id];
+    delete this.data.slips[id];
     delete this.data.accounts[id];
     if (s.host === id)
       s.host =
@@ -303,35 +368,38 @@ export class Room {
       return;
     }
     s.players = s.players.filter((v) => v.id !== id);
+    if (s.game === "loto" && s.phase !== "waiting") return;
     if (s.players.length < 2) {
       this.reset();
       s.locked = false;
     } else if (s.game === "dice" && s.phase === "playing") this.advance();
   }
   alarm() {
-    return this.ctx.blockConcurrencyWhile(async () => {
-      await this.flush();
-      const now = Date.now();
-      const expired = this.s.players.filter((p) => p.away && p.away <= now);
-      for (const p of expired) this.remove(p.id);
-      const due = this.s.deadline && this.s.deadline <= now;
-      if (due) {
-        const s = this.s;
-        if (s.game === "dice") this.roll();
-        else
-          play(
-            s,
-            this.data.hands,
-            s.active,
-            s.players.find((v) => v.id === s.active)?.bot
-              ? (moves(this.data.hands[s.active], s)[0] ?? [])
-              : s.table.length
-                ? []
-                : [this.data.hands[s.active][0]],
-          );
-      }
-      this.save(!due && !expired.length);
-    });
+    // Not awaited: a slow database must not hold back the next turn or draw.
+    this.ctx.waitUntil(this.flush());
+    const now = Date.now();
+    const expired = this.s.players.filter((p) => p.away && p.away <= now);
+    for (const p of expired) this.remove(p.id);
+    const due = this.s.deadline && this.s.deadline <= now;
+    if (due) {
+      const s = this.s;
+      if (s.game === "loto") {
+        if (s.loto!.checking) finishLoto(s, this.data.slips);
+        else if (s.loto!.auto) draw(s, this.data.slips);
+      } else if (s.game === "dice") this.roll();
+      else
+        play(
+          s,
+          this.data.hands,
+          s.active,
+          s.players.find((v) => v.id === s.active)?.bot
+            ? (moves(this.data.hands[s.active], s)[0] ?? [])
+            : s.table.length
+              ? []
+              : [this.data.hands[s.active][0]],
+        );
+    }
+    this.save(!due && !expired.length);
   }
   webSocketClose(ws: WebSocket) {
     const id = ws.deserializeAttachment();
@@ -347,13 +415,30 @@ export class Room {
   }
   limits = new WeakMap<WebSocket, number[]>();
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    return this.ctx.blockConcurrencyWhile(async () => {
-      await this.handle(ws, raw);
-    });
+    return this.handle(ws, raw);
   }
+  private joinError(action: string, name: string) {
+    const s = this.s;
+    if (action === "create" && s.players.length)
+      return "Mã đã được sử dụng, vui lòng tạo lại";
+    if (action === "join" && !s.players.length) return "Không tìm thấy phòng";
+    if (s.locked || s.phase !== "waiting")
+      return "Phòng đã khóa hoặc đang chơi";
+    const max = s.game === "loto" ? 100 : 4;
+    if (s.players.length >= max) return "Phòng đã đủ " + max + " người";
+    if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
+      return "Tên này đã có trong phòng";
+    return "";
+  }
+  private seated(hash: string) {
+    return Object.values(this.data.accounts).some((a) => a.hash === hash);
+  }
+  // Other messages and alarms run during an await in here, and may replace
+  // this.data. Validate again after every await before changing the room.
   private async handle(ws: WebSocket, raw: string | ArrayBuffer) {
     const id = ws.deserializeAttachment();
     const fail = (error: string) => {
+      if (ws.readyState !== 1) return;
       ws.send(JSON.stringify({ error }));
       if (!id) ws.close(4000, "rejected");
     };
@@ -370,8 +455,9 @@ export class Room {
       return fail("Sai định dạng");
     }
     if (!m || typeof m.action !== "string") return fail("Lệnh không hợp lệ");
-    const s = this.s;
+    let s = this.s;
     if (!id) {
+      if (this.waiting.has(ws)) return;
       let p = s.players.find(
         (p) =>
           !p.bot &&
@@ -383,13 +469,6 @@ export class Room {
           return fail("Phiên đã hết hạn. Hãy vào lại phòng.");
         if (!["create", "join"].includes(m.action))
           return fail("Vui lòng vào phòng");
-        if (m.action === "create" && s.players.length)
-          return fail("Mã đã được sử dụng, vui lòng tạo lại");
-        if (m.action === "join" && !s.players.length)
-          return fail("Không tìm thấy phòng");
-        if (s.locked || s.phase !== "waiting")
-          return fail("Phòng đã khóa hoặc đang chơi");
-        if (s.players.length >= 4) return fail("Phòng đã đủ 4 người");
         const name = typeof m.name === "string" ? m.name.trim() : "";
         if (
           !name ||
@@ -398,37 +477,52 @@ export class Room {
           !avatars[m.avatar]
         )
           return fail("Kiểm tra tên và avatar");
-        if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
-          return fail("Tên này đã có trong phòng");
+        const refused = this.joinError(m.action, name);
+        if (refused) return fail(refused);
         p = player(name, m.avatar);
         const game = s.players.length
           ? s.game
-          : m.game === "dice"
-            ? "dice"
-            : "cards";
-        if (
-          game === "cards" &&
-          this.env.DATABASE_URL &&
-          m.guest !== undefined
-        ) {
+          : m.game === "loto"
+            ? "loto"
+            : m.game === "dice"
+              ? "dice"
+              : "cards";
+        if (game !== "dice" && this.env.DATABASE_URL && m.guest !== undefined) {
+          if (typeof m.guest !== "string")
+            return fail("Phiên khách không hợp lệ");
+          this.waiting.add(ws);
+          let hash: string, profile: Profile, settled: number;
           try {
-            if (typeof m.guest !== "string")
-              return fail("Phiên khách không hợp lệ");
-            const hash = await guestHash(m.guest);
-            if (Object.values(this.data.accounts).some((a) => a.hash === hash))
+            hash = await guestHash(m.guest);
+            if (this.seated(hash))
               return fail("Hồ sơ đã có ghế trong phòng này.");
-            const profile = await loadProfile(
-              this.env.DATABASE_URL,
-              hash,
-              name,
-              m.avatar,
-            );
-            this.setAccount(p, hash, profile);
+            // Reload if results were posted meanwhile, the balance may be old.
+            do {
+              settled = this.settled;
+              profile = await loadProfile(
+                this.env.DATABASE_URL,
+                hash,
+                name,
+                m.avatar,
+              );
+            } while (settled !== this.settled);
           } catch {
             return fail("Chưa tải được hồ sơ. Vui lòng thử lại.");
+          } finally {
+            this.waiting.delete(ws);
           }
+          if (ws.readyState !== 1) return;
+          s = this.s;
+          const late = this.joinError(m.action, name);
+          if (late) return fail(late);
+          if (m.action === "join" && s.game !== game)
+            return fail("Phòng vừa cập nhật. Thử lại nhé.");
+          if (this.seated(hash))
+            return fail("Hồ sơ đã có ghế trong phòng này.");
+          this.setAccount(p, hash, profile);
         }
         s.game = game;
+        if (game === "loto") s.loto ??= settings();
         if (!s.host) s.host = p.id;
         s.players.push(p);
         this.data.sessions[p.id] = crypto.randomUUID();
@@ -462,9 +556,67 @@ export class Room {
       ws.close(1000, "left");
       return this.save();
     }
+    if (s.game === "loto") {
+      const l = s.loto!;
+      if (
+        m.action === "ready" &&
+        s.phase === "waiting" &&
+        !host &&
+        typeof m.ready === "boolean" &&
+        m.round === s.round
+      ) {
+        p.ready = m.ready;
+        return this.save();
+      }
+      if (s.phase === "playing" && m.round === s.round) {
+        const slip = this.data.slips[id];
+        if (m.action === "mark") {
+          if (
+            !Number.isInteger(m.number) ||
+            typeof m.selected !== "boolean" ||
+            !l.called.includes(m.number) ||
+            !slip.ticket.some((row) => row.includes(m.number))
+          )
+            return fail("Số này chưa được gọi hoặc không có trên vé");
+          slip.marks = slip.marks.filter((n) => n !== m.number);
+          if (m.selected) slip.marks.push(m.number);
+          this.ctx.storage.put("room", this.data);
+          ws.send(JSON.stringify({ marks: slip.marks, round: s.round }));
+          return;
+        }
+        if (m.action === "claim") {
+          if (!finishLoto(s, this.data.slips, id))
+            return fail("Hãy đánh dấu đủ 5 số trên cùng một hàng");
+          return this.save();
+        }
+      }
+    }
     if (m.version !== s.version)
       return fail("Phòng vừa cập nhật. Thử lại nhé.");
-    if (m.action === "frame" && s.game === "cards" && s.phase !== "playing") {
+    if (s.game === "loto" && host) {
+      const l = s.loto!;
+      if (
+        m.action === "lotoSettings" &&
+        s.phase === "waiting" &&
+        typeof m.auto === "boolean" &&
+        speeds.includes(m.seconds)
+      ) {
+        l.auto = m.auto;
+        l.seconds = m.seconds;
+        for (const v of s.players) v.ready = false;
+        return this.save();
+      }
+      if (s.phase === "playing" && !l.checking) {
+        if (m.action === "draw" && !l.auto && draw(s, this.data.slips))
+          return this.save();
+        if (m.action === "pause" && l.auto) {
+          l.paused = !l.paused;
+          s.deadline = l.paused ? 0 : Date.now() + l.seconds * 1000;
+          return this.save();
+        }
+      }
+    }
+    if (m.action === "frame" && s.game !== "dice" && s.phase !== "playing") {
       const item = Number.isInteger(m.index) && frames[m.index];
       if (!item) return fail("Khung không hợp lệ");
       const account = this.data.accounts[id];
@@ -476,6 +628,8 @@ export class Room {
           )
         )
           return fail("Đang lưu kết quả, vui lòng thử lại.");
+        if (this.waiting.has(ws)) return;
+        this.waiting.add(ws);
         try {
           const updated = await equip(
             this.env.DATABASE_URL,
@@ -484,10 +638,14 @@ export class Room {
             item.cost,
           );
           if (!updated) return fail("Chưa đủ xu");
+          // The seat may have been given up while the purchase was saved.
+          if (this.data.accounts[id]?.hash !== account.hash) return;
           this.setAccount(p, account.hash, updated);
           return this.save();
         } catch {
           return fail("Chưa cập nhật được ví. Hãy thử lại.");
+        } finally {
+          this.waiting.delete(ws);
         }
       }
       if (!p.owned.includes(m.index)) {
@@ -544,7 +702,8 @@ export class Room {
       canStart(s)
     ) {
       s.phase = "playing";
-      if (s.game === "cards") this.data.hands = deal(s);
+      if (s.game === "loto") this.data.slips = startLoto(s);
+      else if (s.game === "cards") this.data.hands = deal(s);
       else this.advance();
     } else if (m.action === "play" && s.game === "cards") {
       if (!play(s, this.data.hands, p.id, m.cards))

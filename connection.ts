@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import type { State } from "./shared";
 type Snapshot = {
+  slip?: import("./loto").Slips[string];
+  offset?: number;
   state: State;
   hand: number[];
   profile?: {
@@ -84,7 +86,16 @@ export function useRoom() {
         identify(m.id);
         setCode(room);
       }
+      if (m.marks) {
+        set((old) =>
+          old?.slip && old.state.round === m.round
+            ? { ...old, slip: { ...old.slip, marks: m.marks } }
+            : old,
+        );
+        return;
+      }
       if (m.state) {
+        m.offset = m.serverTime ? m.serverTime - Date.now() : 0;
         connect(false);
         set(m);
         warn("");
@@ -134,6 +145,7 @@ export function useRoom() {
           ...extra,
           action,
           version: data?.state.version,
+          round: data?.state.round,
           cards,
         }),
       );

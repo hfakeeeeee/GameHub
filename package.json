@@ -6,6 +6,8 @@
     "dev": "concurrently -k \"wrangler dev --local --port 8787\" \"vite --host 0.0.0.0 --port 5180 --strictPort\"",
     "build": "tsc && vite build",
     "test": "node --experimental-strip-types rules-test.mjs && node test.mjs && node rooms-test.mjs",
+    "test:loto": "node --experimental-strip-types loto-test.mjs && node --experimental-strip-types loto-test.mjs 100 && node --experimental-strip-types loto-test.mjs 10 --timeout",
+    "test:loto:ui": "node loto-ui.cjs",
     "test:profiles": "node --env-file=.dev.vars --experimental-strip-types profiles-test.mjs",
     "test:ui": "node ui-test.cjs && node solo-test.cjs"
   },

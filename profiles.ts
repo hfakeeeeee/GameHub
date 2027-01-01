@@ -6,7 +6,12 @@ export type Reward = {
   delta: number;
   earned: number;
 };
-export type Settlement = { match: string; at: string; rows: Reward[] };
+export type Settlement = {
+  game?: "loto" | "tien-len";
+  match: string;
+  at: string;
+  rows: Reward[];
+};
 export type Profile = {
   coins: number;
   owned: number[];
@@ -69,7 +74,7 @@ export async function settle(url: string, batch: Settlement) {
   const [, balances] = await sql.transaction([
     sql`WITH posted AS (
  INSERT INTO public.gh_results(match_id,guest_hash,game,place,delta,earned,played_at)
- SELECT ${batch.match}::uuid,guest_hash,'tien-len',place,delta,earned,${batch.at}::timestamptz
+ SELECT ${batch.match}::uuid,guest_hash,${batch.game ?? "tien-len"},place,delta,earned,${batch.at}::timestamptz
  FROM jsonb_to_recordset(${JSON.stringify(batch.rows)}::jsonb)
  AS r(guest_hash text,place smallint,delta integer,earned integer)
  ORDER BY guest_hash

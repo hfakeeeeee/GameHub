@@ -20,6 +20,7 @@ import { avatars } from "./shared";
 
 import { useRoom, initialCode } from "./connection";
 
+import { LotoRules } from "./Lottery";
 const games = [
   ["Tiến lên miền Nam", "2–4", "Đánh hết 13 lá bài trước đối thủ."],
   [
@@ -212,7 +213,12 @@ function App() {
       <main>
         {!modal && error}
         {r.data ? (
-          <Table beep={beep} room={r} leave={() => show("leave")} />
+          <Table
+            sound={sound}
+            beep={beep}
+            room={r}
+            leave={() => show("leave")}
+          />
         ) : (
           <>
             <div className="hero">
@@ -265,8 +271,8 @@ function App() {
                   >
                     <div className="cover">
                       <div className="art" style={art(i)} />
-                      <span className={i ? "tag" : "tag live"}>
-                        {i ? "Sắp ra mắt" : "Chơi ngay"}
+                      <span className={i > 1 ? "tag" : "tag live"}>
+                        {i > 1 ? "Sắp ra mắt" : "Chơi ngay"}
                       </span>
                     </div>
                     <div className="desc">
@@ -290,7 +296,13 @@ function App() {
           {modal === "leave" ? (
             <>
               <h2>Rời phòng?</h2>
-              <p>Nếu rời giữa ván Tiến lên, máy sẽ chơi tiếp thay bạn.</p>
+              <p>
+                {r.data?.state.game === "loto"
+                  ? "Nếu rời ván, bạn sẽ mất vé hiện tại."
+                  : r.data?.state.game === "dice"
+                    ? "Bạn sẽ rời bàn xúc xắc."
+                    : "Nếu rời giữa ván Tiến lên, máy sẽ chơi tiếp thay bạn."}
+              </p>
               <button
                 className="primary"
                 onClick={() => {
@@ -308,8 +320,15 @@ function App() {
                 Tạo phòng rồi gửi liên kết, mã hoặc QR cho bạn bè. Khi mọi người
                 sẵn sàng, chủ phòng bắt đầu ván.
               </p>
-              <h3>Tiến lên miền Nam</h3>
-              <Rules />
+              {r.data?.state.game === "loto" ? (
+                <LotoRules />
+              ) : (
+                <>
+                  <h3>Tiến lên miền Nam</h3>
+                  <Rules />
+                  {!r.data && <LotoRules />}
+                </>
+              )}
             </>
           ) : modal === "info" ? (
             <>
@@ -318,12 +337,18 @@ function App() {
               <p>
                 {games[index][1]} người · {games[index][2]}
               </p>
-              {index === 0 ? (
+              {index <= 1 ? (
                 <>
-                  <button className="primary" onClick={create}>
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      choose(index === 1 ? "loto" : "cards");
+                      show("create");
+                    }}
+                  >
                     Tạo phòng <ArrowRight />
                   </button>
-                  <Rules />
+                  {index === 1 ? <LotoRules /> : <Rules />}
                 </>
               ) : (
                 <strong>Sắp ra mắt</strong>
@@ -363,6 +388,7 @@ function App() {
                   Trò chơi
                   <select value={game} onChange={(e) => choose(e.target.value)}>
                     <option value="cards">Tiến lên miền Nam</option>
+                    <option value="loto">Lô tô</option>
                     <option value="dice">Tung xúc xắc · Chơi thử</option>
                   </select>
                 </label>

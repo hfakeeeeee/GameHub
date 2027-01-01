@@ -1,0 +1,440 @@
+.roster {
+  max-height: clamp(160px, 36dvh, 380px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 7px 4px;
+}
+.lottery {
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  gap: 20px;
+  max-width: 1060px;
+  margin: auto;
+  --cell: clamp(33px, min(5vw, 5.2dvh), 57px);
+}
+body:has(.lottery) nav {
+  height: clamp(46px, 7dvh, 72px);
+}
+body:has(.lottery) main {
+  padding-block: 10px;
+}
+.game:has(.lottery) {
+  max-width: 1060px;
+  margin: auto;
+}
+.game:has(.lottery) .tools {
+  margin-bottom: 12px;
+}
+.lottery > section {
+  padding: clamp(14px, 2dvh, 26px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.lottery .drawPanel {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    #7441c9,
+    #302470 55%,
+    #1d2043 95%
+  );
+  box-shadow: inset 0 0 0 1px #9e80f138;
+  overflow: hidden;
+}
+.drawPanel:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from 5deg at 50% 42%,
+    #ffffff06 0deg 11deg,
+    transparent 11deg 22deg
+  );
+  z-index: -1;
+}
+.drawPanel .line span,
+.readOut,
+.recent span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 850;
+}
+.readOut,
+.lead,
+.recent {
+  background: #17133877;
+  border: 1px solid #ffffff21;
+  font-size: 14px;
+  padding: 8px 13px;
+  min-height: 38px;
+}
+.readOut[aria-pressed="true"] {
+  color: #a4ffe1;
+}
+.machine {
+  flex: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  min-height: 155px;
+}
+.machine canvas {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+.lotoball {
+  width: min(44cqw, 46cqh);
+  height: min(44cqw, 46cqh);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 36% 28%,
+    #fff8c7,
+    #ffcb49 39%,
+    #f17b12 67%,
+    #a93716 95%
+  );
+  isolation: isolate;
+  position: relative;
+  font-size: min(18cqw, 19cqh);
+  font-weight: 1000;
+  color: #271745;
+  letter-spacing: -0.05em;
+  box-shadow:
+    0 9px 22px #120928aa,
+    inset 0 0 0 2px #ffd37c;
+  animation: dropBall 0.52s cubic-bezier(0.21, 0.84, 0.4, 1.4);
+}
+.lotoball:before {
+  content: "";
+  position: absolute;
+  inset: 13%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 20%, white, #fff7ec 65%, #f6c996);
+  box-shadow: inset 0 1px 3px #94401699;
+  z-index: -1;
+}
+@keyframes dropBall {
+  from {
+    transform: translateY(-24px) rotate(-35deg) scale(0.22);
+    opacity: 0.1;
+  }
+}
+.drawStatus {
+  font-weight: 900;
+  text-align: center;
+  font-size: 18px;
+}
+.meter {
+  border-radius: 9px;
+  background: #11083766;
+  height: 5px;
+  margin: 10px 8% 14px;
+}
+.meter div {
+  height: 100%;
+  background: var(--gold);
+  border-radius: inherit;
+  transition: width 0.2s linear;
+}
+.lead {
+  align-self: center;
+  min-width: 145px;
+}
+.recent {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding: 10px;
+  min-height: 54px;
+}
+.recent b {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+  background: #ffffff1f;
+}
+.recent b:first-child {
+  background: var(--gold);
+  color: #282043;
+}
+.ticketPanel .line span,
+.ticketActions small {
+  font-size: 14px;
+  color: #c2cbe2;
+}
+.paper {
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 7px;
+  background: #fff3d8;
+  margin: 14px 0;
+  box-shadow: 0 8px 18px #0e12275c;
+  display: grid;
+  gap: 2px;
+}
+.strip {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  background: #2e428a;
+  gap: 1px;
+  padding: 1px;
+}
+.strip:nth-child(n + 4) {
+  background: #9b374e;
+}
+.strip:nth-child(n + 7) {
+  background: #126460;
+}
+.strip:nth-child(3n + 4) {
+  margin-top: 4px;
+}
+.strip > span {
+  background: repeating-linear-gradient(
+    45deg,
+    #ffffff06 0 4px,
+    #ffffff16 4px 6px
+  );
+}
+.strip button {
+  min-height: 0;
+  height: var(--cell);
+  padding: 0;
+  border-radius: 0;
+  color: #182040;
+  background: #fffaf0;
+  font-size: clamp(16px, calc(var(--cell) * 0.56), 27px);
+  font-weight: 950;
+  position: relative;
+  touch-action: manipulation;
+}
+.strip button:disabled {
+  opacity: 1;
+}
+.strip button:enabled {
+  background: #ffe596;
+}
+.strip button.fresh {
+  background: #ffd249;
+  box-shadow: inset 0 0 0 3px #ee8020;
+  animation: pop 0.5s;
+}
+.strip button[aria-pressed="true"] {
+  background: #b5f6df;
+  color: #12433b;
+}
+.strip button[aria-pressed="true"]:before {
+  content: "";
+  position: absolute;
+  inset: 4%;
+  border: 2px solid #008662;
+  border-radius: 50%;
+  transform: rotate(-15deg);
+  animation: pop 0.3s;
+}
+.strip button svg {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  bottom: 0;
+  right: 0;
+  background: #01825b;
+  color: white;
+  border-radius: 50%;
+}
+.strip.bingo {
+  background: #ffb929;
+  box-shadow: 0 0 0 2px #ffb929;
+}
+.ticketActions,
+.winningLine {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.ticketActions button {
+  min-width: 135px;
+}
+.winningLine {
+  padding: 12px;
+  background: #121831;
+  margin: 6px 0;
+  border-radius: 12px;
+}
+.winningLine span {
+  white-space: nowrap;
+}
+.numbers {
+  width: min(520px, 96%);
+}
+.numbers section > div:nth-child(2) {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  margin-top: 12px;
+}
+.numbers div > span {
+  color: #a7afc7;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  font-size: clamp(12px, 3.2vw, 17px);
+  background: #11182b;
+  border-radius: 50%;
+}
+.numbers .called {
+  background: #baf5de;
+  color: #1c4440;
+}
+.numbers .last {
+  background: var(--gold);
+  color: #161b37;
+}
+.numbers p {
+  max-height: 6em;
+  overflow: auto;
+}
+@media (min-width: 801px) and (max-height: 680px) {
+  .lottery {
+    --cell: clamp(26px, 5dvh, 34px);
+  }
+  .lottery > section {
+    padding: 10px 16px 14px;
+  }
+  .lottery .paper {
+    margin: 7px 0;
+  }
+  .game:has(.lottery) .tools h2 {
+    font-size: 19px;
+  }
+  .game:has(.lottery) .tools {
+    margin-bottom: 6px;
+  }
+  .lottery .ticketActions button {
+    min-height: 38px;
+    padding: 8px;
+  }
+  .roster {
+    max-height: 32dvh;
+  }
+}
+@media (max-width: 920px) {
+  .recent b:nth-child(n + 4) {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .lottery {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    --cell: clamp(28px, min(9vw, 4.85dvh), 45px);
+  }
+  .lottery .drawPanel {
+    display: grid;
+    grid-template-columns: 35% 1fr;
+    align-items: center;
+    gap: 4px 9px;
+    padding: 10px;
+  }
+  .drawPanel .line {
+    grid-column: 2;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .drawPanel .line span {
+    gap: 3px;
+  }
+  .drawPanel .line svg {
+    width: 14px;
+  }
+  .machine {
+    grid-column: 1;
+    grid-row: 1/6;
+    min-height: 0;
+    height: 100%;
+  }
+  .lotoball {
+    width: min(59cqw, 60cqh);
+    height: min(59cqw, 60cqh);
+    font-size: min(26cqw, 28cqh);
+  }
+  .drawStatus {
+    font-size: 14px;
+  }
+  .meter {
+    margin: 0 4% 3px;
+    height: 3px;
+  }
+  .lead,
+  .recent,
+  .readOut {
+    padding: 4px 7px;
+    min-height: 30px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .recent {
+    margin: 0;
+  }
+  .recent b {
+    width: 21px;
+    height: 21px;
+    font-size: 12px;
+  }
+  .recent span {
+    gap: 3px;
+  }
+  .recent span svg {
+    display: none;
+  }
+  .ticketPanel .line span,
+  .ticketActions small {
+    font-size: 12px;
+  }
+  .game .ticketPanel {
+    padding: 10px 10px 14px;
+  }
+  .paper {
+    margin: 8px 0;
+    padding: 4px;
+    border-radius: 10px;
+    gap: 1px;
+  }
+  .strip button[aria-pressed="true"]:before {
+    border-width: 1px;
+  }
+  .strip button svg {
+    height: 10px;
+    width: 10px;
+  }
+  .ticketActions button {
+    min-width: 100px;
+    padding: 9px;
+  }
+  body:has(.lottery) main {
+    padding-block: 6px;
+  }
+  .game:has(.lottery) .tools {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 370px) {
+  .recent b:nth-child(n + 3) {
+    display: none;
+  }
+  .lottery .line svg {
+    display: none;
+  }
+  .lottery .readOut {
+    padding: 3px;
+  }
+}

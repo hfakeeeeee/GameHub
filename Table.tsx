@@ -39,11 +39,25 @@ import {
 import { beats, grouped, moves, ranks, suits, sort } from "./cards";
 import type { Room } from "./connection";
 import "./table.css";
-type Props = { room: Room; leave: () => void; beep: (kind: string) => void };
+import { Lottery, LotoSettings, LotoResults } from "./Lottery";
+type Props = {
+  sound: boolean;
+  room: Room;
+  leave: () => void;
+  beep: (kind: string) => void;
+};
 const label = (c: number) => ranks[Math.floor(c / 4)] + suits[c % 4];
 const signed = (x: number) => (x > 0 ? "+" + x : x);
-function Smash({ cut }: { cut: NonNullable<State["cut"]> }) {
-  const [visible, setVisible] = useState(() => Date.now() - cut.at < 2100);
+function Smash({
+  cut,
+  offset,
+}: {
+  cut: NonNullable<State["cut"]>;
+  offset: number;
+}) {
+  const [visible, setVisible] = useState(
+    () => Date.now() + offset - cut.at < 2100,
+  );
   useEffect(() => {
     const timer = setTimeout(() => setVisible(false), 2100);
     return () => clearTimeout(timer);
@@ -150,7 +164,9 @@ function Lobby({ r }: { r: Room }) {
     <div className="waiting">
       <section>
         <div className="line">
-          <h3>Người chơi · {s.players.length}/4</h3>
+          <h3>
+            Người chơi · {s.players.length}/{s.loto ? 100 : 4}
+          </h3>
           {host && (
             <button onClick={() => r.send("lock")}>
               {s.locked ? <Lock /> : <LockOpen />}
@@ -158,61 +174,68 @@ function Lobby({ r }: { r: Room }) {
             </button>
           )}
         </div>
-        {s.players.map((p) => (
-          <div className="guest" key={p.id}>
-            <div className={"ring trim-" + p.frame}>
-              <b>{avatars[p.avatar]}</b>
-            </div>
-            <div className="guest-info">
-              {p.name}
-              {p === me ? " (bạn)" : ""}
-              <small>
-                {p.away
-                  ? "Mất kết nối"
-                  : s.host === p.id
-                    ? "Chủ phòng"
-                    : p.bot
-                      ? "Máy"
-                      : p.ready
-                        ? "Sẵn sàng"
-                        : "Đang chờ"}{" "}
-                · {p.total} điểm
-              </small>
-            </div>
-            {s.host === p.id ? (
-              <Crown color="gold" />
-            ) : (
-              host && (
-                <>
-                  {!p.away && !p.bot && (
+        <div className={s.loto ? "roster" : undefined}>
+          {s.players.map((p) => (
+            <div className="guest" key={p.id}>
+              <div className={"ring trim-" + p.frame}>
+                <b>{avatars[p.avatar]}</b>
+              </div>
+              <div className="guest-info">
+                {p.name}
+                {p === me ? " (bạn)" : ""}
+                <small>
+                  {p.away
+                    ? "Mất kết nối"
+                    : s.host === p.id
+                      ? "Chủ phòng"
+                      : p.bot
+                        ? "Máy"
+                        : p.ready
+                          ? "Sẵn sàng"
+                          : "Đang chờ"}{" "}
+                  · {p.total} điểm
+                </small>
+              </div>
+              {s.host === p.id ? (
+                <Crown color="gold" />
+              ) : (
+                host && (
+                  <>
+                    {!p.away && !p.bot && (
+                      <button
+                        title="Chuyển chủ phòng"
+                        aria-label={"Chuyển quyền cho " + p.name}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Chuyển quyền chủ phòng cho " + p.name + "?",
+                            )
+                          )
+                            r.send("transfer", undefined, { target: p.id });
+                        }}
+                      >
+                        <Crown />
+                      </button>
+                    )}
                     <button
-                      title="Chuyển chủ phòng"
-                      aria-label={"Chuyển quyền cho " + p.name}
+                      title="Mời ra"
+                      aria-label={"Mời " + p.name + " ra"}
                       onClick={() => {
                         if (
-                          confirm("Chuyển quyền chủ phòng cho " + p.name + "?")
+                          p.bot ||
+                          confirm("Mời " + p.name + " ra khỏi phòng?")
                         )
-                          r.send("transfer", undefined, { target: p.id });
+                          r.send("kick", undefined, { target: p.id });
                       }}
                     >
-                      <Crown />
+                      <UserMinus />
                     </button>
-                  )}
-                  <button
-                    title="Mời ra"
-                    aria-label={"Mời " + p.name + " ra"}
-                    onClick={() => {
-                      if (p.bot || confirm("Mời " + p.name + " ra khỏi phòng?"))
-                        r.send("kick", undefined, { target: p.id });
-                    }}
-                  >
-                    <UserMinus />
-                  </button>
-                </>
-              )
-            )}
-          </div>
-        ))}
+                  </>
+                )
+              )}
+            </div>
+          ))}
+        </div>
         {host && cards && s.players.length < 4 && (
           <button className="add" onClick={() => r.send("bot")}>
             <Bot />
@@ -222,7 +245,9 @@ function Lobby({ r }: { r: Room }) {
         {!s.locked && <Invite r={r} />}
       </section>
       <section>
-        {cards ? (
+        {s.loto ? (
+          <LotoSettings room={r} />
+        ) : cards ? (
           <>
             <h3>
               <Settings2 size={19} /> Luật bàn chơi
@@ -274,7 +299,9 @@ function Lobby({ r }: { r: Room }) {
         <button
           className="primary"
           disabled={host && !canStart(s)}
-          onClick={() => r.send(host ? "start" : "ready")}
+          onClick={() =>
+            r.send(host ? "start" : "ready", undefined, { ready: !me.ready })
+          }
         >
           {host ? "Bắt đầu" : me.ready ? "Hủy sẵn sàng" : "Sẵn sàng"}
         </button>
@@ -338,12 +365,14 @@ function Seat({
   );
 }
 function Felt({ room: r, beep }: Props) {
-  const { state: s, hand } = r.data!,
+  const { state: s, hand, offset } = r.data!,
     mine = s.active === r.id;
-  const [now, tick] = useState(Date.now()),
+  const [time, tick] = useState(Date.now()),
     [chosen, pick] = useState<number[]>([]),
     [sets, toggle] = useState(false);
   const [hint, suggest] = useState(0);
+  // Deadlines and chat times come from the server clock.
+  const now = time + (offset ?? 0);
   const dragging = useRef<{
     start: number;
     initial: number[];
@@ -588,15 +617,19 @@ export function Table(props: Props) {
   const me = s.players.find((p) => p.id === r.id)!;
   return (
     <div className="game">
-      {s.cut && <Smash key={s.cut.id} cut={s.cut} />}
+      {s.cut && (
+        <Smash key={s.cut.id} cut={s.cut} offset={r.data!.offset ?? 0} />
+      )}
       <div className="tools">
         <div>
-          <h2>{cards ? "Tiến lên miền Nam" : "Tung xúc xắc"}</h2>
+          <h2>
+            {s.loto ? "Lô tô" : cards ? "Tiến lên miền Nam" : "Tung xúc xắc"}
+          </h2>
           <small>
             Phòng {r.code} {s.round > 0 ? " · Ván " + s.round : ""}
           </small>
         </div>
-        {cards && s.phase !== "playing" && (
+        {(cards || s.loto) && s.phase !== "playing" && (
           <button
             className="purse"
             aria-label="Kho xu"
@@ -606,7 +639,7 @@ export function Table(props: Props) {
             {me.coins}
           </button>
         )}
-        {cards && (
+        {(cards || s.loto) && (
           <button
             className="icon"
             title="Lịch sử"
@@ -631,6 +664,8 @@ export function Table(props: Props) {
       </div>
       {s.phase === "waiting" ? (
         <Lobby r={r} />
+      ) : s.loto && s.phase === "playing" ? (
+        <Lottery room={r} sound={props.sound} />
       ) : cards && s.phase === "playing" ? (
         <Felt {...props} />
       ) : (
@@ -650,25 +685,36 @@ export function Table(props: Props) {
                 ))}
               </div>
               <Trophy size={54} color="gold" />
-              <h2>
-                {cards
-                  ? result.rows[0].name
-                  : s.players
-                      .filter(
-                        (p) =>
-                          p.roll === Math.max(...s.players.map((v) => v.roll)),
-                      )
-                      .map((v) => v.name)
-                      .join(", ")}{" "}
-                thắng!
-              </h2>
-              {cards && (
+              {s.loto ? (
+                <h2>
+                  {me.place === 1 ? "Bạn kinh rồi!" : "Đã có người kinh!"}
+                </h2>
+              ) : (
+                <h2>
+                  {cards
+                    ? result.rows[0].name
+                    : s.players
+                        .filter(
+                          (p) =>
+                            p.roll ===
+                            Math.max(...s.players.map((v) => v.roll)),
+                        )
+                        .map((v) => v.name)
+                        .join(", ")}{" "}
+                  thắng!
+                </h2>
+              )}
+              {(cards || s.loto) && (
                 <>
                   <button className="reward" onClick={() => open("shop")}>
                     <Coins />+{me.earned} xu ·{" "}
                     {profile?.pending ? "Đang đồng bộ…" : "Chọn khung avatar"}
                   </button>
-                  <Scores round={result} />
+                  {s.loto ? (
+                    <LotoResults room={r} />
+                  ) : (
+                    <Scores round={result} />
+                  )}
                 </>
               )}
               {host ? (
@@ -693,6 +739,7 @@ export function Table(props: Props) {
             </>
           )}
           {!cards &&
+            !s.loto &&
             s.players.map((p) => (
               <p key={p.id}>
                 {p.name} · {p.roll || "Chưa tung"}
@@ -741,7 +788,7 @@ export function Table(props: Props) {
                 </p>
                 {profile && (
                   <div className="career">
-                    <h3>Tiến lên · Tất cả phòng</h3>
+                    <h3>Thống kê · Tất cả phòng</h3>
                     <p>
                       {profile.games} ván · {profile.wins} thắng ·{" "}
                       {signed(profile.points)} điểm

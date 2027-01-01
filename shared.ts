@@ -55,7 +55,8 @@ export type State = {
   seq: number;
   chat: { id: string; name: string; text: string; at: number }[];
 
-  game: "cards" | "dice";
+  game: "cards" | "dice" | "loto";
+  loto?: import("./loto").Loto;
   active: string;
   first: number | null;
   last: string;
