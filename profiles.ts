@@ -20,6 +20,13 @@ export type Profile = {
   wins: number;
   points: number;
 };
+export type Wallet = Profile & {
+  // Coins received today from each source.
+  checkin: number;
+  memory: number;
+  // Coins added by this request.
+  added: number;
+};
 export type Balance = Profile & { guest_hash: string };
 
 export async function guestHash(token: string) {
@@ -81,7 +88,7 @@ export async function settle(url: string, batch: Settlement) {
  ON CONFLICT (match_id,guest_hash) DO NOTHING
  RETURNING guest_hash,earned,place,delta
  )
- UPDATE public.gh_players p SET coins=p.coins+r.earned,games=p.games+1,
+ UPDATE public.gh_players p SET coins=GREATEST(-10,p.coins+r.earned),games=p.games+1,
  wins=p.wins+(r.place=1)::int,points=p.points+r.delta,updated_at=now()
  FROM posted r WHERE p.guest_hash=r.guest_hash`,
     sql`SELECT p.guest_hash,p.coins,p.owned,p.frame,p.games,p.wins,p.points
@@ -89,4 +96,38 @@ export async function settle(url: string, batch: Settlement) {
  WHERE r.match_id=${batch.match}::uuid`,
   ]);
   return balances as Balance[];
+}
+
+// Adds daily coins up to a cap. The first statement locks the wallet, so two
+// requests at once cannot both pass the cap. Days follow Vietnam time.
+export async function bonus(
+  url: string,
+  hash: string,
+  source: "checkin" | "memory",
+  coins: number,
+  cap: number,
+) {
+  const sql = db(url);
+  const [, added, rows] = await sql.transaction([
+    sql`UPDATE public.gh_players SET updated_at=now() WHERE guest_hash=${hash}`,
+    sql`WITH today AS (
+ SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day
+ ), grant_ AS (
+ SELECT day,LEAST(${coins}::int,${cap}::int-COALESCE((SELECT b.coins FROM public.gh_bonus b
+ WHERE b.guest_hash=${hash} AND b.day=today.day AND b.source=${source}),0)) AS n FROM today
+ ), saved AS (
+ INSERT INTO public.gh_bonus(guest_hash,day,source,coins)
+ SELECT ${hash},day,${source},n FROM grant_ WHERE n>0
+ ON CONFLICT (guest_hash,day,source) DO UPDATE SET coins=gh_bonus.coins+excluded.coins
+ )
+ UPDATE public.gh_players p SET coins=p.coins+g.n FROM grant_ g
+ WHERE p.guest_hash=${hash} AND g.n>0 RETURNING g.n`,
+    sql`SELECT p.coins,p.owned,p.frame,p.games,p.wins,p.points,
+ COALESCE(SUM(b.coins) FILTER (WHERE b.source='checkin'),0)::int AS checkin,
+ COALESCE(SUM(b.coins) FILTER (WHERE b.source='memory'),0)::int AS memory
+ FROM public.gh_players p LEFT JOIN public.gh_bonus b ON b.guest_hash=p.guest_hash
+ AND b.day=(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
+ WHERE p.guest_hash=${hash} GROUP BY p.guest_hash`,
+  ]);
+  return { ...rows[0], added: added[0]?.n ?? 0 } as Wallet;
 }

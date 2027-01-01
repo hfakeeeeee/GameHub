@@ -3,9 +3,13 @@ import {
   speeds,
   startLoto,
   draw,
+  claim,
+  nextDraw,
   finishLoto,
   type Slips,
 } from "./loto";
+import { Solo, soloRequest } from "./solo";
+export { Solo };
 import { deal, play, moves, schedule, type Hands } from "./cards";
 import {
   avatars,
@@ -25,15 +29,20 @@ import {
   type Profile,
   type Settlement,
 } from "./profiles";
-type Env = { ROOMS: DurableObjectNamespace; DATABASE_URL?: string };
+type Env = {
+  ROOMS: DurableObjectNamespace;
+  SOLO: DurableObjectNamespace;
+  DATABASE_URL?: string;
+};
 // Local burst guard per Worker instance, independent of per-seat limits.
 const connections = new Map<string, { count: number; until: number }>();
 export default {
-  fetch(req: Request, env: Env) {
+  async fetch(req: Request, env: Env) {
+    const solo = new URL(req.url).pathname === "/solo" && req.method === "POST";
     const code = new URL(req.url).pathname.match(
       /^\/rooms\/([A-Z2-9]{6})$/,
     )?.[1];
-    if (!code || req.headers.get("Upgrade") !== "websocket")
+    if (!solo && (!code || req.headers.get("Upgrade") !== "websocket"))
       return new Response("Bad request", { status: 400 });
     const origin = req.headers.get("Origin");
     if (
@@ -57,7 +66,13 @@ export default {
     }
     if (++rate.count > 150)
       return new Response("Too many connections", { status: 429 });
-    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req);
+    if (solo) {
+      const res = await soloRequest(req, env.SOLO);
+      const headers = new Headers(res.headers);
+      if (origin) headers.set("Access-Control-Allow-Origin", origin);
+      return new Response(res.body, { status: res.status, headers });
+    }
+    return env.ROOMS.get(env.ROOMS.idFromName(code!)).fetch(req);
   },
 };
 type Account = { hash: string; games: number; wins: number; points: number };
@@ -128,6 +143,15 @@ export class Room {
         s.cut = null;
         s.winner = s.players.find((p) => p.place === 1)?.id ?? "";
         for (const p of s.players) Object.assign(p, wallet());
+      }
+      for (const p of s.players) {
+        p.sheets ??= 1;
+        p.paid ??= 0;
+      }
+      // Tickets from before several sheets cannot continue.
+      if (s.loto && !s.loto.mode) {
+        s.loto = settings();
+        this.reset();
       }
     });
   }
@@ -256,6 +280,7 @@ export class Room {
               avatar,
               away,
               ready,
+              sheets,
               frame,
               total,
               place,
@@ -266,6 +291,7 @@ export class Room {
               avatar,
               away,
               ready,
+              sheets,
               frame,
               total,
               place,
@@ -331,10 +357,7 @@ export class Room {
     });
     this.data.hands = {};
     this.data.slips = {};
-    if (this.s.loto) {
-      const { auto, seconds } = this.s.loto;
-      this.s.loto = { ...settings(), auto, seconds };
-    }
+    if (this.s.loto) this.s.loto = settings(this.s.loto);
     for (const p of this.s.players)
       Object.assign(p, {
         roll: 0,
@@ -342,16 +365,45 @@ export class Room {
         place: 0,
         delta: 0,
         earned: 0,
+        paid: 0,
         notes: [],
         count: 0,
         skipped: false,
       });
   }
 
+  // Leaving a running game still costs coins, so nobody quits to avoid a loss.
+  private forfeit(p: State["players"][number]) {
+    const s = this.s,
+      account = this.data.accounts[p.id];
+    if (s.phase !== "playing" || !account || p.bot) return;
+    const cost =
+      s.game === "loto"
+        ? p.paid
+        : s.game === "cards"
+          ? (p.place || s.players.length) - 1
+          : 0;
+    if (!cost) return;
+    this.queue.push({
+      game: s.game === "loto" ? "loto" : "tien-len",
+      match: crypto.randomUUID(),
+      at: new Date().toISOString(),
+      rows: [
+        {
+          guest_hash: account.hash,
+          place: s.game === "loto" ? 2 : p.place || s.players.length,
+          delta: 0,
+          earned: -cost,
+        },
+      ],
+    });
+    this.ctx.storage.put("settlements", this.queue);
+  }
   remove(id: string) {
     const s = this.s,
       p = s.players.find((v) => v.id === id);
     if (!p) return;
+    this.forfeit(p);
     delete this.data.sessions[id];
     delete this.data.slips[id];
     delete this.data.accounts[id];
@@ -384,8 +436,9 @@ export class Room {
     if (due) {
       const s = this.s;
       if (s.game === "loto") {
-        if (s.loto!.checking) finishLoto(s, this.data.slips);
-        else if (s.loto!.auto) draw(s, this.data.slips);
+        if (s.loto!.checking || s.loto!.called.length === 90)
+          finishLoto(s, this.data.slips);
+        else draw(s, this.data.slips);
       } else if (s.game === "dice") this.roll();
       else
         play(
@@ -568,25 +621,37 @@ export class Room {
         p.ready = m.ready;
         return this.save();
       }
+      if (
+        m.action === "sheets" &&
+        s.phase === "waiting" &&
+        [1, 2, 3].includes(m.count)
+      ) {
+        p.sheets = m.count;
+        return this.save();
+      }
       if (s.phase === "playing" && m.round === s.round) {
         const slip = this.data.slips[id];
         if (m.action === "mark") {
           if (
             !Number.isInteger(m.number) ||
+            !Number.isInteger(m.sheet) ||
             typeof m.selected !== "boolean" ||
-            !l.called.includes(m.number) ||
-            !slip.ticket.some((row) => row.includes(m.number))
+            !slip.tickets[m.sheet]?.some((row) => row.includes(m.number)) ||
+            (l.assist && !l.called.includes(m.number))
           )
             return fail("Số này chưa được gọi hoặc không có trên vé");
-          slip.marks = slip.marks.filter((n) => n !== m.number);
-          if (m.selected) slip.marks.push(m.number);
+          const mark = m.sheet * 100 + m.number;
+          slip.marks = slip.marks.filter((n) => n !== mark);
+          if (m.selected) slip.marks.push(mark);
           this.ctx.storage.put("room", this.data);
           ws.send(JSON.stringify({ marks: slip.marks, round: s.round }));
           return;
         }
         if (m.action === "claim") {
-          if (!finishLoto(s, this.data.slips, id))
-            return fail("Hãy đánh dấu đủ 5 số trên cùng một hàng");
+          const missed = l.miss;
+          const wrong = claim(s, this.data.slips, id);
+          // The table shows a wrong claim to everyone.
+          if (wrong && l.miss === missed) return fail(wrong);
           return this.save();
         }
       }
@@ -598,10 +663,14 @@ export class Room {
       if (
         m.action === "lotoSettings" &&
         s.phase === "waiting" &&
+        ["ho", "doc"].includes(m.mode) &&
         typeof m.auto === "boolean" &&
+        typeof m.assist === "boolean" &&
         speeds.includes(m.seconds)
       ) {
+        l.mode = m.mode;
         l.auto = m.auto;
+        l.assist = m.assist;
         l.seconds = m.seconds;
         for (const v of s.players) v.ready = false;
         return this.save();
@@ -609,9 +678,9 @@ export class Room {
       if (s.phase === "playing" && !l.checking) {
         if (m.action === "draw" && !l.auto && draw(s, this.data.slips))
           return this.save();
-        if (m.action === "pause" && l.auto) {
+        if (m.action === "pause" && l.auto && l.called.length < 90) {
           l.paused = !l.paused;
-          s.deadline = l.paused ? 0 : Date.now() + l.seconds * 1000;
+          s.deadline = l.paused ? 0 : nextDraw(l);
           return this.save();
         }
       }

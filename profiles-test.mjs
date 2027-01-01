@@ -81,6 +81,7 @@ const winner = a.state.winner === a.id ? a : b,
 assert.equal(winner.profile.games, 1);
 assert.equal(winner.profile.wins, 1);
 const coins = me().coins;
+assert.equal(coins, me().delta);
 await act(winner, "frame", { index: 1 });
 assert.equal(me().coins, coins - 2);
 a.send("leave");

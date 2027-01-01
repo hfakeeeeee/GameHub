@@ -20,20 +20,24 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 
 Chọn Lô tô rồi tạo phòng cho 2–100 người. Mời bạn bè bằng mã, QR hoặc liên kết. Mỗi người dùng thiết bị của mình. Để thử một mình, mở liên kết trong cửa sổ ẩn danh và sẵn sàng ở cửa sổ đó.
 
-- Máy mặc định rút một số mỗi 10 giây, không lặp trong dãy 1–90. Chủ phòng có thể chọn 3, 5, 7 hoặc 10 giây, tạm dừng và tiếp tục, hoặc chọn tự rút bằng tay trước ván. Nhịp 10 giây và chế độ tự rút hô đủ câu vè rồi mới báo số, các nhịp nhanh hơn chỉ hô số. Bóng và vé hiện số khi lời hô đọc tới số đó. Tắt Hô số để thấy số ngay.
-- Vé riêng có 9 hàng, mỗi hàng 5 số. Chạm vào ô đã được gọi để đánh dấu. Bấm vào lịch sử số để dò lại. Máy chủ giữ vé và dấu khi kết nối lại trong thời gian giữ ghế.
-- Ngay khi có hàng đủ 5 số đã gọi, hệ thống dừng rút tối đa 18 giây khi hô đủ câu vè, 12 giây ở nhịp nhanh. Bấm Báo kinh sau khi đánh dấu đủ hàng để chốt sớm. Máy chủ tự chốt khi hết giờ và tính tất cả vé đủ hàng ở cùng lượt, kể cả khi chưa đánh dấu. Người thắng nhận 3 điểm và 4 xu, người khác nhận 1 xu.
+- Mỗi người chọn 1–3 tờ ở phòng chờ. Mỗi tờ một màu, 9 hàng, mỗi hàng 5 số.
+- Chủ phòng chọn một trong hai cách gọi. **Hò lô tô** có nhạc, câu rao "con số gì ra", câu vè rồi mới báo số. Mỗi số có 3 câu vè, máy chủ chọn ngẫu nhiên và mọi máy hô giống nhau, số kế tiếp rút sau khi hô xong. **Đọc số** chỉ đọc số, không nhạc, mỗi 3, 5, 7 hoặc 10 giây. Cả hai cách đều có thể để máy tự gọi hoặc chủ phòng tự bấm rút. Bóng hiện số khi lời hô đọc tới số đó, kể cả trên máy tắt tiếng.
+- Mặc định người chơi tự nghe và chạm số để đặt hạt, ô nào cũng chạm được và máy không nhắc. Đủ hàng ngang thì bấm Kinh. Máy chủ kiểm tra hàng đó. Đúng thì dừng rút 8 giây để người khác cũng đủ hàng kinh theo, chỉ người bấm Kinh mới thắng. Có số chưa gọi là kinh hụt, phải chờ thêm 3 số. Hết 90 số mà không ai kinh trong 30 giây thì ván không có người thắng.
+- Bật "Máy nhắc số trên tờ" để số đã gọi sáng lên. Khi đó máy tự dừng lúc có hàng đủ số, và mọi tờ đủ hàng cùng thắng kể cả khi chưa đánh dấu.
+- Mỗi tờ tốn 1 xu, gom vào hũ cho những người kinh chia đều (làm tròn lên). Không ai kinh thì hoàn lại. Người thắng nhận thêm 3 điểm. Máy chủ giữ tờ và hạt khi kết nối lại trong thời gian giữ ghế.
 - Khi máy chủ local đang chạy, dùng `npm run test:loto` để thử vé, kết nối lại, phòng 100 kết nối mô phỏng và tự chốt. `npm run test:loto:ui` dùng hai phiên Chrome và ghi kết quả QA vào Neon nếu đã cấu hình. Chỉ chạy với nhánh phát triển.
 
 ### Âm thanh hô số
 
-- `public/loto` có 90 đoạn hô, câu mở đầu và hai lớp nhạc nền lặp (trống bass và giai điệu). `loto-calls.json` giữ câu vè hiện trên màn hình và các mốc thời gian của từng đoạn. Sửa âm thanh thì tăng số phiên bản trong `caller.ts` để trình duyệt tải lại.
-- Lời vè và nhạc nền viết riêng cho GameHub. Giọng tổng hợp bằng VieNeu-TTS v3 Turbo (Apache-2.0), giọng có sẵn "Adam bựa".
+- `public/loto` có 5 câu rao (`o0`–`o4`), 270 câu vè (`NN-1` tới `NN-3`), 90 đoạn báo số (`NN`), 90 đoạn đọc số (`NNp`), câu mở đầu và hai lớp nhạc nền lặp (trống bass và giai điệu). `loto-calls.ts` giữ lời và độ dài của từng đoạn, máy chủ dựa vào đó để hẹn lần rút kế tiếp. Sửa âm thanh thì cập nhật cả tệp này và tăng số phiên bản trong `caller.ts` để trình duyệt tải lại.
+- Lời vè và nhạc nền viết riêng cho GameHub. Giọng tổng hợp bằng VieNeu-TTS v3 Turbo (Apache-2.0), giọng có sẵn "Adam bựa" để hò và "Mai Anh" để đọc số.
 
 ## Hồ sơ khách và Neon
 
 - Chạy migration `001_profiles.sql` trên nhánh Neon dành cho môi trường tương ứng. Worker dùng role riêng có quyền đọc/ghi hai bảng. Đặt URL kết nối pooled trong `.dev.vars` dưới tên `DATABASE_URL` rồi khởi động lại Wrangler. Khi triển khai, dùng secret cùng tên trên Worker với nhánh production riêng. Không đặt URL này trong Vite hoặc source code.
 - `gh_players` lưu định danh băm, tên gần nhất, avatar, ví, khung và thống kê tích lũy. `gh_results` lưu hạng, điểm, xu, thời gian theo từng ván Tiến lên và Lô tô. Không ghi vé, bài, chat, mã phòng hoặc khóa phiên vào Neon. Kết quả chờ ghi nằm trong Durable Object và được thử lại nếu Neon tạm mất kết nối. Cặp mã ván và hồ sơ chỉ được ghi thưởng một lần.
+- Chạy tiếp `002_bonus.sql` bằng role sở hữu bảng trước khi triển khai Worker bản có xu âm. Ví dùng chung cho mọi trò, thấp nhất −10 xu. Tiến lên cộng trừ xu đúng bằng điểm ván, Lô tô trừ tiền tờ. Rời giữa ván vẫn mất xu. Ở mức thấp nhất vẫn chơi được, Lô tô còn 1 tờ miễn phí.
+- Trang chủ có điểm danh 2 xu mỗi ngày và trò Lật hình Tết: xong trong 30, 45 hoặc 60 giây nhận 3, 2 hoặc 1 xu, tối đa 10 xu mỗi ngày theo giờ Việt Nam. Durable Object `Solo` của từng khách giữ vị trí thẻ và đo giờ, `gh_bonus` chặn nhận quá mức. `npm run test:bonus` thử phần này trên nhánh phát triển khi máy chủ local đang chạy.
 - Mở Kho xu trong phòng chờ để xem thống kê cá nhân. Khóa khách nằm trong localStorage theo trình duyệt và origin. Dùng localhost hoặc HTTPS để giữ tiến trình. HTTP qua IP LAN, Worker chưa cấu hình Neon và khách phiên bản cũ vẫn dùng ví theo ghế. Xóa dữ liệu trình duyệt làm mất quyền truy cập hồ sơ, không xóa bản ghi trên Neon. Chưa có đăng nhập hay khôi phục trên thiết bị khác.
 - Không tự gộp tài sản từ các phòng trước đây qua tên hiển thị. Khi mở nhiều phòng, ví được đọc lại lúc vào phòng, mua khung hoặc đồng bộ kết quả.
 - `npm run test:profiles` cần Worker local và `.dev.vars` cùng trỏ vào nhánh thử nghiệm. Lệnh tạo hồ sơ QA, kiểm tra cộng thưởng, giao dịch trùng, đổi tên và vào phòng mới. Chỉ chạy với dữ liệu phát triển.

@@ -13,6 +13,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Table } from "./Table";
+import { Bonus } from "./Bonus";
 import "@fontsource-variable/nunito";
 
 import "./style.css";
@@ -26,7 +27,7 @@ const games = [
   [
     "Lô tô",
     "2–100",
-    "Máy tự động gọi số. Đánh dấu trên vé và báo kinh khi đủ hàng.",
+    "Nghe hò lô tô, đặt hạt lên số được gọi và hô kinh khi đủ hàng.",
   ],
   ["Blackjack", "1–7", "Rút hoặc dừng để tiến gần 21 điểm mà không vượt quá."],
   ["Cờ cá ngựa", "2–4", "Tung xúc xắc, đưa cả đội ngựa về đích."],
@@ -100,9 +101,10 @@ function Rules() {
         Cóng thêm 3 điểm. Thối hoặc bị chặt mất 1 cho heo đen, 2 cho heo đỏ, 3
         cho ba đôi thông, 4 cho tứ quý, 5 cho bốn đôi thông. Thối tính cho người
         cuối, ưu tiên tứ quý rồi xét dãy đôi. Chặt chồng cộng dồn mức phạt nếu
-        bật. Điểm chỉ dùng trong phòng. Mỗi ván bạn nhận 1 xu cộng phần điểm
-        dương để mở khung avatar. Mở Kho xu để xem phạm vi lưu. Xu không thể
-        mua, tặng hay đổi ra tiền.
+        bật. Điểm chỉ dùng trong phòng. Hết ván, xu cộng hoặc trừ đúng bằng điểm
+        của bạn, thấp nhất là −10 xu. Rời giữa ván vẫn bị trừ xu. Hết xu thì
+        điểm danh hoặc chơi Lật hình Tết ở trang chủ. Mở Kho xu để xem phạm vi
+        lưu. Xu không thể mua, tặng hay đổi ra tiền.
       </p>
     </div>
   );
@@ -244,6 +246,7 @@ function App() {
                 </div>
               </div>
             </div>
+            <Bonus name={name} avatar={avatar} beep={beep} />
             <div className="heading">
               <h2>Kho trò chơi</h2>
               <div className="tabs">
@@ -298,10 +301,10 @@ function App() {
               <h2>Rời phòng?</h2>
               <p>
                 {r.data?.state.game === "loto"
-                  ? "Nếu rời ván, bạn sẽ mất vé hiện tại."
+                  ? "Nếu rời giữa ván, bạn mất tờ đang chơi và số xu đã mua tờ."
                   : r.data?.state.game === "dice"
                     ? "Bạn sẽ rời bàn xúc xắc."
-                    : "Nếu rời giữa ván Tiến lên, máy sẽ chơi tiếp thay bạn."}
+                    : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
               </p>
               <button
                 className="primary"

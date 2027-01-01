@@ -1,0 +1,114 @@
+.bonus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: linear-gradient(100deg, #6b1a2c, #9c2b33 60%, #7d2233);
+  box-shadow: inset 0 0 0 1px #ffd27a3d;
+}
+.bonusCoins {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: auto;
+  color: var(--yellow);
+}
+.bonusCoins strong {
+  font-size: 22px;
+}
+.bonusCoins small {
+  display: block;
+  color: #ffdfd2;
+}
+.bonus > button:not(.primary) {
+  background: #ffffff24;
+}
+.bonus .primary small {
+  color: #4b3a20;
+  font-size: 13px;
+}
+.memoryBox {
+  width: min(440px, 96%);
+}
+.memory {
+  display: grid;
+  gap: 12px;
+}
+.memory h2 {
+  padding-right: 44px;
+}
+.memoryBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.memoryBar strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  color: var(--yellow);
+}
+.memory .cards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.memory .cards button {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #c8323c, #8d1b2b);
+  border: 2px solid #ffcf6b;
+  font-size: clamp(30px, 10vw, 44px);
+  line-height: 1;
+  touch-action: manipulation;
+}
+.memory .cards i {
+  all: unset;
+  color: #ffd678;
+  font-size: 0.5em;
+  font-weight: 900;
+}
+.memory .cards .up {
+  background: #fff6e2;
+  animation: turnCard 0.2s;
+}
+.memory .cards .found {
+  border-color: #3ecf8e;
+  box-shadow: 0 0 0 2px #3ecf8e66;
+}
+.memory .cards svg {
+  width: 1em;
+  height: 1em;
+}
+.memoryEnd {
+  min-height: 2.8em;
+}
+@keyframes turnCard {
+  from {
+    transform: scaleX(0.1);
+  }
+}
+@media (max-width: 800px) {
+  .bonus {
+    flex-wrap: wrap;
+    padding: 14px;
+  }
+  .bonusCoins {
+    width: 100%;
+  }
+  .bonus > button {
+    flex: 1;
+    padding: 10px;
+    font-size: 14px;
+  }
+  .bonus .primary {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 8px;
+  }
+}

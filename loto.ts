@@ -1,27 +1,71 @@
-import type { State } from "./shared";
+import { lowest, pay, type State } from "./shared.ts";
+import { calls, openers } from "./loto-calls.ts";
+export { calls, openers };
 export type Ticket = number[][];
+export type Winner = { id: string; name: string; line: number[] };
 export type Loto = {
+  // "ho" sings a rhyme over music. "doc" only reads the number.
+  mode: "ho" | "doc";
   auto: boolean;
+  // Time between draws in "doc". A rhyme sets its own pace.
   seconds: number;
+  // The ticket points out called numbers and wins are detected for everyone.
+  assist: boolean;
   called: number[];
+  // Server time and rhyme of the latest draw, so every device sings the same.
+  at: number;
+  verse: number;
   paused: boolean;
   checking: boolean;
-  winners: { id: string; name: string; line: number[] }[];
+  claims: string[];
+  // After a wrong claim, a player waits until this many numbers are called.
+  // Coins paid for all sheets, shared by the winners.
+  pot: number;
+  locks: Record<string, number>;
+  miss: { name: string; at: number } | null;
+  winners: Winner[];
 };
-export type Slips = Record<string, { ticket: Ticket; marks: number[] }>;
-export const settings = (): Loto => ({
-  auto: true,
-  seconds: 10,
+// A mark is the sheet index times 100 plus the number.
+export type Slip = { tickets: Ticket[]; colors: number[]; marks: number[] };
+export type Slips = Record<string, Slip>;
+export const settings = (old?: Loto): Loto => ({
+  mode: old?.mode ?? "ho",
+  auto: old?.auto ?? true,
+  seconds: old?.seconds ?? 5,
+  assist: old?.assist ?? false,
   called: [],
+  at: 0,
+  verse: 0,
   paused: false,
   checking: false,
+  claims: [],
+  pot: 0,
+  locks: {},
+  miss: null,
   winners: [],
 });
 export const speeds = [3, 5, 7, 10];
-// A full rhyme lasts about eight seconds. Faster draws only call the number.
-export const verses = (l: Loto) => !l.auto || l.seconds >= 10;
-// Winners need time to mark and claim after the rhyme reaches the number.
-export const checkTime = (l: Loto) => (verses(l) ? 18 : 12);
+export const colors = 8;
+// Seconds for others to claim after a valid one, and after the last number.
+export const claimTime = 8;
+export const lastTime = 30;
+const penalty = 3;
+// Seconds from the draw to each part of the call.
+export function timeline(l: Loto) {
+  const c = calls[l.called[l.called.length - 1] - 1];
+  if (l.mode === "doc") return { verse: 0, call: 0, heard: 0.4, end: c.plain };
+  const verse = openers[l.called.length % openers.length][1];
+  const call = verse + c.verses[l.verse][2];
+  return { verse, call, heard: call + c.heard, end: call + c.length };
+}
+export const checkTime = (l: Loto) =>
+  l.assist ? Math.round(timeline(l).heard) + 10 : claimTime;
+// When the next draw is due, never before the current call has ended.
+export function nextDraw(l: Loto, now = Date.now()) {
+  if (!l.called.length) return now + (l.mode === "ho" ? 6000 : 2000);
+  if (l.mode === "doc") return Math.max(now + 1500, l.at + l.seconds * 1000);
+  return Math.max(now + 1500, l.at + timeline(l).end * 1000 + 1800);
+}
 function random(n: number) {
   let v;
   do {
@@ -76,18 +120,45 @@ export function ticket(): Ticket {
 }
 
 export function startLoto(s: State) {
-  const { auto, seconds } = s.loto!;
-  s.loto = { ...settings(), auto, seconds };
+  const l = (s.loto = settings(s.loto));
   s.round++;
   const slips: Slips = {};
-  for (const p of s.players) slips[p.id] = { ticket: ticket(), marks: [] };
+  for (const p of s.players) {
+    // One coin per sheet. At the lowest balance a single sheet is free.
+    const credit = p.coins - lowest;
+    p.sheets = Math.min(p.sheets, Math.max(1, credit));
+    p.paid = Math.min(p.sheets, credit);
+    l.pot += p.paid;
+    slips[p.id] = {
+      tickets: Array.from({ length: p.sheets }, ticket),
+      colors: shuffle(Array.from({ length: colors }, (_, i) => i)).slice(
+        0,
+        p.sheets,
+      ),
+      marks: [],
+    };
+  }
   // Leave room for the opening call before the first draw.
-  s.deadline = auto ? Date.now() + (verses(s.loto) ? 6000 : 2000) : 0;
+  s.deadline = l.auto ? nextDraw(l) : 0;
   return slips;
 }
 export function complete(row: number[], numbers: number[]) {
   return row.every((n) => numbers.includes(n));
 }
+// The numbers placed on one sheet.
+export function placed(slip: Slip, sheet: number) {
+  return slip.marks
+    .filter((m) => Math.floor(m / 100) === sheet)
+    .map((m) => m % 100);
+}
+// Rows the player has filled, whether or not every number was called.
+export const filled = (slip: Slip) =>
+  slip.tickets.flatMap((t, i) => {
+    const marks = placed(slip, i);
+    return t.filter((row) => complete(row, marks));
+  });
+export const reached = (slip: Slip, called: number[]) =>
+  slip.tickets.flat().find((row) => complete(row, called));
 export function draw(s: State, slips: Slips) {
   const l = s.loto!;
   if (s.phase !== "playing" || l.checking || l.paused || l.called.length >= 90)
@@ -95,42 +166,85 @@ export function draw(s: State, slips: Slips) {
   const left = Array.from({ length: 90 }, (_, i) => i + 1).filter(
     (n) => !l.called.includes(n),
   );
-  l.called.push(left[random(left.length)]);
-  l.checking = s.players.some((p) =>
-    slips[p.id].ticket.some((row) => complete(row, l.called)),
-  );
+  const n = left[random(left.length)];
+  l.called.push(n);
+  l.at = Date.now();
+  l.verse = random(calls[n - 1].verses.length);
+  l.checking =
+    l.assist && s.players.some((p) => reached(slips[p.id], l.called));
   s.deadline = l.checking
-    ? Date.now() + checkTime(l) * 1000
-    : l.auto
-      ? Date.now() + l.seconds * 1000
-      : 0;
+    ? l.at + checkTime(l) * 1000
+    : l.called.length === 90
+      ? l.at + (timeline(l).end + lastTime) * 1000
+      : l.auto
+        ? nextDraw(l)
+        : 0;
   return true;
 }
-export function finishLoto(s: State, slips: Slips, claim?: string) {
-  const l = s.loto!;
-  if (s.phase !== "playing" || !l.checking) return false;
+// Returns what went wrong, or an empty string for a valid claim.
+export function claim(s: State, slips: Slips, id: string) {
+  const l = s.loto!,
+    slip = slips[id];
+  if (s.phase !== "playing" || !slip) return "Ván này đã kết thúc";
+  const rows = filled(slip);
+  if (!rows.length) return "Hãy đánh dấu đủ 5 số trên cùng một hàng";
+  if (l.assist) {
+    if (!l.checking || !rows.some((row) => complete(row, l.called)))
+      return "Hàng này còn số chưa gọi";
+    finishLoto(s, slips);
+    return "";
+  }
+  if (l.claims.includes(id)) return "";
+  const wait = (l.locks[id] ?? 0) - l.called.length;
+  if (wait > 0) return "Bạn vừa kinh hụt. Chờ thêm " + wait + " số nữa";
+  // A number still being sung does not count yet. Allow for clock drift.
+  const unheard =
+    !l.checking &&
+    l.called.length > 0 &&
+    Date.now() < l.at + (timeline(l).heard - 1) * 1000;
+  const heard = unheard ? l.called.slice(0, -1) : l.called;
+  if (!rows.some((row) => complete(row, heard))) {
+    l.locks[id] = l.called.length + penalty;
+    l.miss = {
+      name: s.players.find((p) => p.id === id)!.name,
+      at: Date.now(),
+    };
+    return "Kinh hụt! Hàng này có số chưa gọi";
+  }
+  l.claims.push(id);
+  if (!l.checking) {
+    l.called = heard;
+    l.checking = true;
+    l.paused = false;
+    s.deadline = Date.now() + claimTime * 1000;
+  }
+  // Nobody else can win, so there is nothing to wait for.
   if (
-    claim &&
-    !slips[claim]?.ticket.some(
-      (row) => complete(row, l.called) && complete(row, slips[claim].marks),
+    s.players.every(
+      (p) => l.claims.includes(p.id) || !reached(slips[p.id], l.called),
     )
   )
-    return false;
+    finishLoto(s, slips);
+  return "";
+}
+// Ends the round. Nobody wins when all 90 numbers pass without a claim.
+export function finishLoto(s: State, slips: Slips) {
+  const l = s.loto!;
+  if (s.phase !== "playing") return;
   l.winners = s.players.flatMap((p) => {
-    const line = slips[p.id].ticket.find((row) => complete(row, l.called));
-    return line ? [{ id: p.id, name: p.name, line }] : [];
+    const line = reached(slips[p.id], l.called);
+    return line && (l.assist || l.claims.includes(p.id))
+      ? [{ id: p.id, name: p.name, line }]
+      : [];
   });
   l.checking = false;
-  if (!l.winners.length) {
-    s.deadline = l.auto ? Date.now() + l.seconds * 1000 : 0;
-    return true;
-  }
+  const share = Math.ceil(l.pot / l.winners.length);
   for (const p of s.players) {
     const win = l.winners.some((v) => v.id === p.id);
     p.place = win ? 1 : 2;
     p.delta = win ? 3 : 0;
-    p.earned = 1 + p.delta;
-    p.coins += p.earned;
+    // The sheets are paid back when nobody wins.
+    pay(p, l.winners.length ? (win ? share : 0) - p.paid : 0);
     p.total += p.delta;
     p.notes = [win ? "Kinh +3" : "Tham gia"];
   }
@@ -153,5 +267,4 @@ export function finishLoto(s: State, slips: Slips, claim?: string) {
   ].slice(0, 20);
   s.phase = "result";
   s.deadline = 0;
-  return true;
 }

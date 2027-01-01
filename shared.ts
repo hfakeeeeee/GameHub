@@ -18,6 +18,23 @@ export const frames = [
   { name: "Hoàng kim", cost: 5 },
   { name: "Hỏa long", cost: 10 },
 ];
+// A wallet may owe up to this much. Playing on stays possible and free.
+export const lowest = -10;
+export function pay(p: Player, coins: number) {
+  const before = p.coins;
+  p.coins = Math.max(lowest, before + coins);
+  p.earned = p.coins - before;
+}
+// Daily coins on the home page.
+export const pairs = 8;
+export const checkinCoins = 2;
+export const dailyCap = 10;
+// Finish within these seconds to earn 3, 2 or 1 coins.
+export const goals = [30, 45, 60];
+export const reward = (seconds: number) => {
+  const i = goals.findIndex((g) => seconds <= g);
+  return i < 0 ? 0 : 3 - i;
+};
 export const wallet = () => ({ coins: 0, earned: 0, frame: 0, owned: [0] });
 export type Player = ReturnType<typeof wallet> & {
   bot: boolean;
@@ -30,6 +47,9 @@ export type Player = ReturnType<typeof wallet> & {
   name: string;
   avatar: number;
   ready: boolean;
+  sheets: number;
+  // Coins put in the pot for this round's sheets.
+  paid: number;
   away: number;
   roll: number;
   count: number;
@@ -85,6 +105,8 @@ export function player(name: string, avatar: number, bot = false): Player {
     avatar,
     bot,
     ready: bot,
+    sheets: 1,
+    paid: 0,
     away: 0,
     roll: 0,
     count: 0,

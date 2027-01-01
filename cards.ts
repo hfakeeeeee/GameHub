@@ -1,4 +1,4 @@
-import type { State, Player } from "./shared";
+import { pay, type State, type Player } from "./shared.ts";
 export const ranks = [
   "3",
   "4",
@@ -186,8 +186,7 @@ function finish(s: State, hands: Hands, reason = "") {
   s.winner = winner.id;
   for (const p of s.players) {
     p.total += p.delta;
-    p.earned = p.bot ? 0 : 1 + Math.max(0, p.delta);
-    p.coins += p.earned;
+    pay(p, p.bot ? 0 : p.delta);
   }
   const rows = s.players
     .map(({ place, name, total, delta, notes }) => ({

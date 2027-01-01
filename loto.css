@@ -25,6 +25,105 @@ body:has(.lottery) main {
 .game:has(.lottery) .tools {
   margin-bottom: 12px;
 }
+.sheets-2,
+.sheets-3 {
+  --cell: clamp(30px, 5.4dvh, 52px);
+}
+.sheets-2,
+.sheets-3 {
+  max-width: none;
+}
+.sheets-2 {
+  grid-template-columns: 0.62fr 1.38fr;
+}
+.sheets-3 {
+  grid-template-columns: 0.4fr 1.6fr;
+  gap: 12px;
+}
+body:has(.sheets-3) main {
+  width: min(1480px, 96%);
+}
+.game:has(.sheets-2) {
+  max-width: 1180px;
+}
+.game:has(.sheets-3) {
+  max-width: none;
+}
+@media (min-width: 801px) {
+  .sheets-3 .drawPanel {
+    padding-inline: 10px;
+  }
+  .sheets-3 .drawPanel .line span {
+    font-size: 13px;
+  }
+  .sheets-3 .recent {
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+  }
+  .sheets-3 .recent b:nth-child(n + 4) {
+    display: none;
+  }
+}
+.sheetPick,
+.modePick {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+.sheetPick button,
+.modePick button {
+  background: #11182b;
+  border: 2px solid #ffffff1c;
+  padding: 10px;
+  color: inherit;
+}
+.sheetPick button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+}
+.sheetPick span {
+  display: flex;
+  gap: 4px;
+}
+.sheetPick i {
+  width: 22px;
+  height: 30px;
+  border-radius: 3px;
+  border: 2px solid #fff3d6;
+  box-shadow: none;
+  background: repeating-conic-gradient(var(--ink) 0 25%, #fff3d6 0 50%) 0 0 /
+    10px 10px;
+}
+.modePick button {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: left;
+}
+.modePick svg {
+  flex: none;
+}
+.modePick small,
+.hint {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #b5bfd9;
+}
+.sheetPick button[aria-pressed="true"],
+.modePick button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #2b2a45;
+}
+.modePick button:disabled {
+  opacity: 1;
+}
 .lottery > section {
   padding: clamp(14px, 2dvh, 26px);
   display: flex;
@@ -171,93 +270,143 @@ body:has(.lottery) main {
   background: var(--gold);
   color: #282043;
 }
-.ticketPanel .line span,
 .ticketActions small {
   font-size: 14px;
   color: #c2cbe2;
 }
-.paper {
-  border-radius: 16px;
-  overflow: hidden;
-  padding: 7px;
-  background: #fff3d8;
-  margin: 14px 0;
-  box-shadow: 0 8px 18px #0e12275c;
+/* One colour per sheet, like printed lô tô paper. */
+.ink-0 {
+  --ink: #f2b81c;
+}
+.ink-1 {
+  --ink: #ee7fa4;
+}
+.ink-2 {
+  --ink: #49b27a;
+}
+.ink-3 {
+  --ink: #4f9fe0;
+}
+.ink-4 {
+  --ink: #f08a3c;
+}
+.ink-5 {
+  --ink: #a582de;
+}
+.ink-6 {
+  --ink: #35b3b0;
+}
+.ink-7 {
+  --ink: #e2645c;
+}
+.sheets {
   display: grid;
-  gap: 2px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.sheet {
+  --line: #3a2a1c;
+  padding: 7px;
+  border-radius: 5px;
+  background:
+    radial-gradient(circle, #fff3d6 27%, transparent 30%) 0 0 / 9px 9px,
+    var(--ink);
+  box-shadow: 0 8px 18px #0e12275c;
+  color: #1c1612;
+  min-width: 0;
+}
+.sheetTitle {
+  background: #fff3d6;
+  font:
+    400 15px/1 "Anton",
+    "Nunito Variable";
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 6px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.sheetTitle:last-child {
+  font-size: 11px;
+  padding: 5px 4px;
+}
+.blocks {
+  background: #fff3d6;
+  display: grid;
+  padding: 0 5px;
 }
 .strip {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
-  background: #2e428a;
+  background: var(--line);
   gap: 1px;
-  padding: 1px;
+  padding: 0 1px 1px;
 }
-.strip:nth-child(n + 4) {
-  background: #9b374e;
-}
-.strip:nth-child(n + 7) {
-  background: #126460;
+.strip:nth-child(3n + 1) {
+  padding-top: 1px;
 }
 .strip:nth-child(3n + 4) {
-  margin-top: 4px;
+  margin-top: 6px;
 }
 .strip > span {
-  background: repeating-linear-gradient(
-    45deg,
-    #ffffff06 0 4px,
-    #ffffff16 4px 6px
-  );
+  background: var(--ink);
 }
 .strip button {
   min-height: 0;
   height: var(--cell);
   padding: 0;
   border-radius: 0;
-  color: #182040;
-  background: #fffaf0;
-  font-size: clamp(16px, calc(var(--cell) * 0.56), 27px);
-  font-weight: 950;
+  color: #1c1612;
+  background: #fff8e6;
+  font:
+    400 calc(var(--cell) * 0.66) / 1 "Anton",
+    "Nunito Variable";
   position: relative;
+  isolation: isolate;
+  white-space: nowrap;
   touch-action: manipulation;
+}
+.strip button,
+.strip button:hover {
+  transform: none;
+  translate: none;
 }
 .strip button:disabled {
   opacity: 1;
 }
-.strip button:enabled {
-  background: #ffe596;
+.strip button.lit {
+  background: #ffe27a;
 }
 .strip button.fresh {
-  background: #ffd249;
   box-shadow: inset 0 0 0 3px #ee8020;
   animation: pop 0.5s;
 }
+/* The counter a player puts on a number. */
 .strip button[aria-pressed="true"] {
-  background: #b5f6df;
-  color: #12433b;
+  color: #fff;
 }
 .strip button[aria-pressed="true"]:before {
   content: "";
   position: absolute;
-  inset: 4%;
-  border: 2px solid #008662;
+  z-index: -1;
+  width: min(94%, var(--cell) * 0.92);
+  aspect-ratio: 1;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
   border-radius: 50%;
-  transform: rotate(-15deg);
-  animation: pop 0.3s;
-}
-.strip button svg {
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  bottom: 0;
-  right: 0;
-  background: #01825b;
-  color: white;
-  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #5b6ee0, #27348f 62%, #1a2264);
+  box-shadow:
+    0 2px 3px #0007,
+    inset 0 0 0 2px #ffffff3d;
+  animation: pop 0.2s;
 }
 .strip.bingo {
-  background: #ffb929;
-  box-shadow: 0 0 0 2px #ffb929;
+  outline: 3px solid #d3202f;
+  z-index: 1;
 }
 .ticketActions,
 .winningLine {
@@ -315,8 +464,21 @@ body:has(.lottery) main {
   .lottery > section {
     padding: 10px 16px 14px;
   }
-  .lottery .paper {
-    margin: 7px 0;
+  .sheets {
+    margin-bottom: 7px;
+  }
+  .sheet {
+    padding: 4px;
+  }
+  .sheetTitle {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .sheetTitle:last-child {
+    display: none;
+  }
+  .strip:nth-child(3n + 4) {
+    margin-top: 3px;
   }
   .game:has(.lottery) .tools h2 {
     font-size: 19px;
@@ -403,25 +565,43 @@ body:has(.lottery) main {
   .recent span svg {
     display: none;
   }
-  .ticketPanel .line span,
   .ticketActions small {
     font-size: 12px;
   }
   .game .ticketPanel {
     padding: 10px 10px 14px;
   }
-  .paper {
-    margin: 8px 0;
+  .sheets {
+    grid-auto-flow: row;
+    margin-bottom: 8px;
+  }
+  .sheet {
+    padding: 5px;
+  }
+  .sheetTitle {
+    font-size: 12px;
     padding: 4px;
-    border-radius: 10px;
-    gap: 1px;
   }
-  .strip button[aria-pressed="true"]:before {
-    border-width: 1px;
+  .sheetTitle:last-child {
+    display: none;
   }
-  .strip button svg {
-    height: 10px;
-    width: 10px;
+  .blocks {
+    padding: 0 3px 3px;
+  }
+  /* Several sheets scroll between the caller and the claim button. */
+  .lottery:not(.sheets-1) .drawPanel {
+    position: sticky;
+    top: 4px;
+    z-index: 3;
+  }
+  .lottery:not(.sheets-1) .ticketActions {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    background: #1b2238;
+    margin: 0 -10px -14px;
+    padding: 9px 10px;
+    border-radius: 12px 12px 0 0;
   }
   .ticketActions button {
     min-width: 100px;

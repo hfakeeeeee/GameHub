@@ -13,7 +13,7 @@ type Snapshot = {
   } | null;
 };
 // A random browser credential is independent of the display name and room code.
-function guestKey() {
+export function guestKey() {
   const key = "gamehub.guest.v1";
   let value = localStorage.getItem(key);
   if (!value) {

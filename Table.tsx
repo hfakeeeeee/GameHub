@@ -193,7 +193,8 @@ function Lobby({ r }: { r: Room }) {
                         : p.ready
                           ? "Sẵn sàng"
                           : "Đang chờ"}{" "}
-                  · {p.total} điểm
+                  · {s.loto ? p.sheets + " tờ · " : ""}
+                  {p.total} điểm
                 </small>
               </div>
               {s.host === p.id ? (
@@ -687,7 +688,11 @@ export function Table(props: Props) {
               <Trophy size={54} color="gold" />
               {s.loto ? (
                 <h2>
-                  {me.place === 1 ? "Bạn kinh rồi!" : "Đã có người kinh!"}
+                  {me.place === 1
+                    ? "Bạn kinh rồi!"
+                    : s.loto.winners.length
+                      ? "Đã có người kinh!"
+                      : "Hết 90 số rồi!"}
                 </h2>
               ) : (
                 <h2>
@@ -707,7 +712,8 @@ export function Table(props: Props) {
               {(cards || s.loto) && (
                 <>
                   <button className="reward" onClick={() => open("shop")}>
-                    <Coins />+{me.earned} xu ·{" "}
+                    <Coins />
+                    {signed(me.earned)} xu ·{" "}
                     {profile?.pending ? "Đang đồng bộ…" : "Chọn khung avatar"}
                   </button>
                   {s.loto ? (
@@ -780,8 +786,9 @@ export function Table(props: Props) {
             {panel === "shop" ? (
               <div className="shop">
                 <p>
-                  Bạn có <strong>{me.coins} xu</strong>. Mỗi ván nhận 1 xu và
-                  thêm 1 xu cho mỗi điểm dương.
+                  Bạn có <strong>{me.coins} xu</strong>. Tiến lên cộng trừ xu
+                  theo điểm, Lô tô tốn 1 xu mỗi tờ. Điểm danh và Lật hình Tết ở
+                  trang chủ giúp kiếm thêm xu.
                   {profile
                     ? " Xu và khung theo hồ sơ khách trên trình duyệt này qua các phòng. Xóa dữ liệu trang sẽ mất quyền truy cập hồ sơ."
                     : " Xu và khung chỉ dùng ở ghế này trong phòng."}

@@ -30,7 +30,7 @@
 | Trò chơi | Số người dự kiến | Phạm vi bản đầu và ca kiểm thử quan trọng |
 | --- | --- | --- |
 | Tiến lên miền Nam | 2–4 | Chọn bài, đánh, bỏ lượt, chặt, tới trắng, xếp hạng. Chốt bảng luật cho 3♠, đôi thông, tứ quý, thối 2 và người mở vòng khi người trước đã về. |
-| Lô tô | 2–100, mục tiêu thử tải | Máy chủ rút số 1–90 không lặp theo lịch (mặc định) hoặc khi người dẫn bấm rút (tùy chọn), vé riêng, đánh dấu thủ công, lịch sử số và báo kinh. Tạm dừng khi có yêu cầu hợp lệ, xét mọi vé cùng hoàn thành hàng ở lần rút đó. |
+| Lô tô | 2–100, mục tiêu thử tải | Máy chủ rút số 1–90 không lặp theo lịch (mặc định) hoặc khi người dẫn bấm rút (tùy chọn), vé riêng, đánh dấu thủ công, lịch sử số và báo kinh. Mỗi người 1–3 tờ, tự đánh dấu và tự báo kinh. Dừng 8 giây khi có kinh hợp lệ để người khác kinh theo. Tùy chọn máy nhắc số xét mọi vé đủ hàng. |
 | Blackjack | 1–7 | Máy chia bài, rút, dừng, gấp đôi, tách đôi. Kiểm tra nhiều lá A, hòa và blackjack tự nhiên. |
 | Cờ cá ngựa | 2–4 | Bàn và quân tự thiết kế, tung xúc xắc, ra quân, đá quân, về đích. Kiểm tra lượt thưởng và tình huống không có nước đi. |
 | Poker | 2–9 | Đề xuất Texas Hold’em No Limit, một bàn, chip miễn phí. Kiểm tra thứ tự hành động, all-in, pot phụ, chia hòa và người rời bàn. |

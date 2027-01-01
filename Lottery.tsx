@@ -4,15 +4,32 @@ import {
   Pause,
   Play,
   Settings2,
+  Music,
+  Megaphone,
   UsersRound,
   History,
-  Check,
   X,
 } from "lucide-react";
-import { column, complete, speeds, verses, checkTime } from "./loto";
+import {
+  calls,
+  openers,
+  column,
+  complete,
+  placed,
+  filled,
+  reached,
+  speeds,
+  timeline,
+  checkTime,
+  claimTime,
+  lastTime,
+  type Loto,
+} from "./loto";
+import { lowest } from "./shared";
 import { createCaller, type Caller } from "./caller";
 import { Cage } from "./Cage";
 import type { Room } from "./connection";
+import "@fontsource/anton/400.css";
 import "./loto.css";
 
 export function LotoRules() {
@@ -20,62 +37,191 @@ export function LotoRules() {
     <div className="rules">
       <h3>Lô tô · 1–90</h3>
       <p>
-        Mỗi người nhận một vé 9 hàng. Chạm vào số đã gọi trên vé để đánh dấu.
-        Chạm lần nữa để bỏ dấu.
+        Mỗi người chơi 1 đến 3 tờ, chọn ở phòng chờ. Nghe số nào thì chạm số đó
+        trên tờ để đặt hạt. Chạm lần nữa để bỏ hạt. Máy không nhắc, nên nhớ lắng
+        nghe.
       </p>
       <p>
-        Đủ 5 số trên một hàng ngang, bấm Báo kinh. Máy dừng rút tối đa 18 giây
-        và ghi nhận tất cả vé cùng thắng, kể cả khi chưa kịp báo.
+        Đủ 5 số trên một hàng ngang, bấm Kinh. Người khác cũng đủ hàng có{" "}
+        {claimTime} giây để kinh theo. Lỡ đặt hạt vào số chưa gọi mà bấm Kinh là
+        kinh hụt, phải chờ thêm 3 số.
       </p>
       <p>
-        Mỗi người nhận 1 xu khi hoàn thành ván. Người thắng được thêm 3 điểm và
-        3 xu.
+        Mỗi tờ tốn 1 xu, gom vào hũ cho những người kinh chia nhau. Không ai
+        kinh thì hoàn lại xu. Ví chạm −10 xu vẫn được chơi 1 tờ miễn phí. Người
+        thắng được thêm 3 điểm.
       </p>
     </div>
   );
 }
+const modes = [
+  {
+    id: "ho",
+    icon: Music,
+    name: "Hò lô tô",
+    about: "Có nhạc, rao và hò câu vui trước khi ra số",
+  },
+  {
+    id: "doc",
+    icon: Megaphone,
+    name: "Đọc số",
+    about: "Chỉ đọc số, không nhạc, chơi nhanh",
+  },
+] as const;
 export function LotoSettings({ room: r }: { room: Room }) {
   const s = r.data!.state,
-    l = s.loto!,
-    host = s.host === r.id;
-  const update = (auto: boolean, seconds: number) =>
-    r.send("lotoSettings", undefined, { auto, seconds });
+    { mode, auto, seconds, assist } = s.loto!,
+    host = s.host === r.id,
+    me = s.players.find((p) => p.id === r.id)!;
+  const update = (change: Partial<Loto>) =>
+    r.send("lotoSettings", undefined, {
+      mode,
+      auto,
+      seconds,
+      assist,
+      ...change,
+    });
   return (
     <>
+      <h3>Bạn chơi mấy tờ?</h3>
+      <div className="sheetPick" role="group" aria-label="Số tờ của bạn">
+        {[1, 2, 3].map((count) => (
+          <button
+            key={count}
+            aria-pressed={me.sheets === count}
+            onClick={() => r.send("sheets", undefined, { count })}
+          >
+            <span aria-hidden>
+              {Array.from({ length: count }, (_, i) => (
+                <i key={i} className={"ink-" + i} />
+              ))}
+            </span>
+            {count} tờ
+          </button>
+        ))}
+      </div>
+      <p>
+        {me.coins <= lowest
+          ? "Ví đang ở mức thấp nhất nên bạn chơi 1 tờ miễn phí."
+          : "Mỗi tờ 1 xu, người kinh chia nhau cả hũ. Ví của bạn: " +
+            me.coins +
+            " xu."}
+      </p>
       <h3>
         <Settings2 size={19} /> Cách gọi số
       </h3>
+      <div className="modePick" role="group" aria-label="Cách gọi số">
+        {modes.map(({ id, icon: Icon, name, about }) => (
+          <button
+            key={id}
+            disabled={!host}
+            aria-pressed={mode === id}
+            onClick={() => update({ mode: id })}
+          >
+            <Icon />
+            <span>
+              {name}
+              <small>{about}</small>
+            </span>
+          </button>
+        ))}
+      </div>
       <label className="line">
         Người dẫn
         <select
-          value={l.auto ? "machine" : "person"}
+          value={auto ? "machine" : "person"}
           disabled={!host}
-          onChange={(e) => update(e.target.value === "machine", l.seconds)}
+          onChange={(e) => update({ auto: e.target.value === "machine" })}
         >
           <option value="machine">Máy tự gọi</option>
-          <option value="person">Chủ phòng</option>
+          <option value="person">Chủ phòng bấm rút</option>
         </select>
       </label>
-      {l.auto ? (
+      {auto && mode === "doc" && (
         <label className="line">
           Mỗi lần rút
           <select
             disabled={!host}
-            value={l.seconds}
-            onChange={(e) => update(true, Number(e.target.value))}
+            value={seconds}
+            onChange={(e) => update({ seconds: Number(e.target.value) })}
           >
             {speeds.map((t) => (
               <option key={t} value={t}>
-                {t} giây · {t >= 10 ? "Hô đủ câu vè" : "Hô nhanh"}
+                {t} giây
               </option>
             ))}
           </select>
         </label>
-      ) : (
-        <p>Chủ phòng bấm rút từng số và vẫn chơi bằng vé của mình.</p>
       )}
-      <p>Đánh dấu đủ 5 số một hàng ngang để báo kinh. Mỗi ván nhận vé mới.</p>
+      <label className="line">
+        <span>
+          Máy nhắc số trên tờ
+          <small className="hint">
+            {assist
+              ? "Số đã gọi sáng lên, máy tự báo khi có người đủ hàng"
+              : "Tắt: tự nghe, tự đặt hạt, tự bấm Kinh"}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          checked={assist}
+          disabled={!host}
+          onChange={(e) => update({ assist: e.target.checked })}
+        />
+      </label>
     </>
+  );
+}
+function Sheet({
+  ticket,
+  ink,
+  marks,
+  called,
+  latest,
+  place,
+}: {
+  ticket: number[][];
+  ink: number;
+  marks: number[];
+  // Only set when the machine points out called numbers.
+  called: number[] | null;
+  latest?: number;
+  place: (number: number, selected: boolean) => void;
+}) {
+  return (
+    <div className={"sheet ink-" + ink}>
+      <div className="sheetTitle">Lô tô GameHub</div>
+      <div className="blocks">
+        {ticket.map((row, i) => (
+          <div
+            key={i}
+            className={"strip" + (complete(row, marks) ? " bingo" : "")}
+          >
+            {Array.from({ length: 9 }, (_, j) => {
+              const n = row.find((v) => column(v) === j);
+              if (!n) return <span key={j} aria-hidden />;
+              const checked = marks.includes(n),
+                open = !called || called.includes(n);
+              return (
+                <button
+                  key={j}
+                  className={
+                    called && open ? (n === latest ? "lit fresh" : "lit") : ""
+                  }
+                  aria-label={"Số " + n}
+                  aria-pressed={checked}
+                  disabled={!open}
+                  onClick={() => place(n, !checked)}
+                >
+                  {n}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="sheetTitle">Vui xuân · Đủ hàng là kinh</div>
+    </div>
   );
 }
 export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
@@ -89,14 +235,17 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
   const total = l.called.length;
   const muted = !sound || !voice;
   // The ball and ticket wait for the caller to reach the number.
-  const [shown, reveal] = useState(total);
+  const serverTime = Date.now() + (offset ?? 0);
+  const [shown, reveal] = useState(() =>
+    total && serverTime < l.at + timeline(l).heard * 1000 ? total - 1 : total,
+  );
   const [lines, caption] = useState<string[]>([]);
   const caller = useRef<Caller | null>(null);
   const quiet = useRef(muted);
   quiet.current = muted;
   const revealed = shown >= total;
   const called = revealed ? l.called : l.called.slice(0, -1);
-  const checking = l.checking && revealed;
+  const checking = l.checking && (revealed || !l.assist);
   const latest = called.at(-1);
   const remaining = Math.max(0, s.deadline - time - (offset ?? 0));
   const seconds = Math.ceil(remaining / 1000);
@@ -106,8 +255,8 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
   }, []);
   useEffect(() => {
     if (!("AudioContext" in window)) return;
-    const c = (caller.current = createCaller());
-    if (!total && !quiet.current) void c.intro();
+    const c = (caller.current = createCaller(l.mode));
+    if (!total && !quiet.current && l.mode === "ho") void c.intro();
     return () => {
       caller.current = null;
       c.close();
@@ -115,38 +264,37 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
   }, []);
   useEffect(() => {
     caller.current?.volume(!muted, !l.paused);
-    if (muted) {
-      reveal(total);
-      caption([]);
-    }
   }, [muted, l.paused]);
   useEffect(() => {
     if (shown >= total) return;
     let live = true;
     const timers: number[] = [];
-    const show = () => live && reveal(total);
-    if (quiet.current || !caller.current) show();
+    const late = Date.now() + (offset ?? 0) - l.at;
+    const t = timeline(l),
+      verse = calls[l.called[total - 1] - 1].verses[l.verse];
+    // Muted or late devices follow the same schedule in silence, so nobody
+    // learns the number before the others hear it.
+    function follow(wait: number) {
+      const at = (sec: number, run: () => void) =>
+        timers.push(window.setTimeout(run, Math.max(0, (wait + sec) * 1000)));
+      at(t.heard, () => reveal(total));
+      if (l.mode !== "ho") return;
+      at(0, () => caption([openers[total % openers.length][0]]));
+      at(t.verse, () => caption([verse[0], verse[1]]));
+      at(t.end, () => caption([]));
+    }
+    if (quiet.current || !caller.current || late > 1500) follow(-late / 1000);
     else
       void caller.current
-        .call(
-          l.called[total - 1],
-          verses(l),
-          l.seconds,
-          () => live && !quiet.current,
-        )
-        .then((c) => {
-          if (!live) return;
-          if (!c) return show();
-          caption(c.lines);
-          timers.push(
-            window.setTimeout(show, c.reveal * 1000),
-            window.setTimeout(() => caption([]), c.end * 1000),
-          );
+        .call(l, () => live && !quiet.current)
+        .then((wait) => {
+          if (live) follow(wait ?? (l.at - Date.now() - (offset ?? 0)) / 1000);
         });
     return () => {
       live = false;
       timers.forEach(clearTimeout);
       caption([]);
+      caller.current?.hush();
     };
   }, [total]);
   useEffect(() => {
@@ -157,27 +305,63 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
     if (checking) open(false);
   }, [checking]);
   if (!slip) return <p>Đang nhận vé…</p>;
-  const { ticket, marks } = slip;
-  const win = ticket.some((row) => complete(row, marks));
-  const eligible = ticket.some((row) => complete(row, called));
+  const win = filled(slip).length > 0;
+  const eligible = l.assist && reached(slip, called);
+  const claimed = l.claims.includes(r.id);
+  const locked = Math.max(0, (l.locks[r.id] ?? 0) - total);
+  const missed = l.miss && time + (offset ?? 0) - l.miss.at < 4000;
+  const first = s.players.find((p) => p.id === l.claims[0]);
+  const finished = total === 90 && revealed;
   const status = checking
-    ? eligible
-      ? "Vé bạn đã đủ hàng!"
-      : "Đang dò vé"
-    : l.paused
-      ? "Đã tạm dừng"
-      : l.auto
-        ? "Máy đang gọi"
-        : host
-          ? "Bạn đang dẫn"
-          : "Chủ phòng gọi";
-  const lit = latest && ticket.some((row) => row.includes(latest));
+    ? l.assist
+      ? eligible
+        ? "Tờ của bạn đã đủ hàng!"
+        : "Đang dò vé"
+      : (first?.name ?? "Có người") + " vừa kinh!"
+    : missed
+      ? l.miss!.name + " kinh hụt!"
+      : finished
+        ? "Hết số rồi, ai đủ hàng thì kinh đi!"
+        : l.paused
+          ? "Đã tạm dừng"
+          : l.auto
+            ? "Máy đang gọi"
+            : host
+              ? "Bạn đang dẫn"
+              : "Chủ phòng gọi";
+  const counting = s.deadline > 0 && revealed && !lines.length;
+  const span = checking
+    ? checkTime(l)
+    : finished
+      ? lastTime
+      : l.mode === "doc"
+        ? l.seconds
+        : 2;
+  const lit =
+    latest && slip.tickets.some((t) => t.some((row) => row.includes(latest)));
+  const tip = claimed
+    ? "Bạn đã kinh! Chờ chốt ván"
+    : locked
+      ? "Kinh hụt! Chờ thêm " + locked + " số"
+      : win
+        ? "Đủ hàng rồi, kinh thôi!"
+        : !l.assist
+          ? checking
+            ? "Ai đủ hàng thì kinh ngay"
+            : "Nghe số nào, đặt hạt số đó"
+          : eligible
+            ? "Chạm các số sáng để kinh"
+            : !latest
+              ? "Chờ số đầu tiên"
+              : lit
+                ? "Chạm số " + latest + " trên tờ"
+                : "Không có số " + latest;
   return (
-    <div className="lottery">
+    <div className={"lottery sheets-" + slip.tickets.length}>
       <section className="drawPanel">
         <div className="line">
           <span>
-            <UsersRound size={17} /> {s.players.length} người
+            <UsersRound size={17} /> {s.players.length} người · Hũ {l.pot} xu
           </span>
           <button
             className="readOut"
@@ -188,7 +372,7 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
               toggle(!voice);
             }}
           >
-            <AudioLines /> {muted ? "Bật hô số" : "Hô số"}
+            <AudioLines /> {muted ? "Bật tiếng" : "Có tiếng"}
           </button>
         </div>
         <div className="machine">
@@ -198,15 +382,15 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
           </div>
         </div>
         <div className="drawStatus">
-          {lines.length ? (
+          {lines.length && !missed && !checking ? (
             <span>
               {lines[0]}
-              <br />
+              {lines[1] && <br />}
               {lines[1]}
             </span>
           ) : (
             <span>
-              {status} {s.deadline > 0 && revealed && " · " + seconds + "s"}
+              {status} {counting && " · " + seconds + "s"}
             </span>
           )}
         </div>
@@ -214,19 +398,14 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
           <div
             style={{
               width:
-                (s.deadline && revealed
-                  ? Math.min(
-                      100,
-                      remaining / ((checking ? checkTime(l) : l.seconds) * 10),
-                    )
-                  : 0) + "%",
+                (counting ? Math.min(100, remaining / (span * 10)) : 0) + "%",
             }}
           />
         </div>
         {host && !checking && (
           <button
             className="lead"
-            disabled={l.checking}
+            disabled={l.checking || total === 90}
             onClick={() => r.send(l.auto ? "pause" : "draw")}
           >
             {!l.auto ? (
@@ -257,63 +436,29 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
         </button>
       </section>
       <section className="ticketPanel">
-        <div className="line">
-          <h3>Vé của bạn</h3>
-          <span>{marks.length} / 45 số đã đánh dấu</span>
-        </div>
-        <div className="paper">
-          {ticket.map((row, i) => (
-            <div
+        <div className="sheets">
+          {slip.tickets.map((ticket, i) => (
+            <Sheet
               key={i}
-              className={"strip" + (complete(row, marks) ? " bingo" : "")}
-            >
-              {Array.from({ length: 9 }, (_, j) => {
-                const n = row.find((v) => column(v) === j);
-                if (!n) return <span key={j} aria-hidden />;
-                const checked = marks.includes(n),
-                  ready = called.includes(n);
-                return (
-                  <button
-                    key={j}
-                    className={n === latest ? "fresh" : ""}
-                    aria-label={"Số " + n}
-                    aria-pressed={checked}
-                    disabled={!ready}
-                    onClick={() =>
-                      r.send("mark", undefined, {
-                        number: n,
-                        selected: !checked,
-                      })
-                    }
-                  >
-                    {n}
-                    {checked && <Check />}
-                  </button>
-                );
-              })}
-            </div>
+              ticket={ticket}
+              ink={slip.colors[i]}
+              marks={placed(slip, i)}
+              called={l.assist ? called : null}
+              latest={l.assist ? latest : undefined}
+              place={(number, selected) =>
+                r.send("mark", undefined, { sheet: i, number, selected })
+              }
+            />
           ))}
         </div>
         <div className="ticketActions">
-          <small role="status">
-            {win
-              ? "Đã đủ hàng ngang!"
-              : eligible
-                ? "Chạm các số sáng để báo kinh"
-                : !latest
-                  ? "Chờ số đầu tiên"
-                  : lit
-                    ? marks.includes(latest)
-                      ? "Đã đánh dấu " + latest
-                      : "Chạm số " + latest + " trên vé"
-                    : "Vé không có số " + latest}
-          </small>
+          <small role="status">{tip}</small>
           <button
             className="primary"
-            disabled={!win || !checking}
+            disabled={!win || claimed || locked > 0 || (l.assist && !checking)}
             onClick={() => r.send("claim")}
           >
-            Báo kinh
+            Kinh!
           </button>
         </div>
       </section>
@@ -357,7 +502,10 @@ export function LotoResults({ room: r }: { room: Room }) {
   return (
     <article className="scores">
       <h3>
-        {l.winners.length} người thắng · Đã gọi {l.called.length} số
+        {l.winners.length
+          ? l.winners.length + " người thắng"
+          : "Không ai kinh ván này"}{" "}
+        · Đã gọi {l.called.length} số
       </h3>
       {l.winners.map((v) => (
         <div className="winningLine" key={v.id}>
