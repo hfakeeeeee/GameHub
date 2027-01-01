@@ -146,7 +146,7 @@ export const calls: Call[] = [
     ],
     heard: 0.69,
     length: 2.13,
-    plain: 1.24,
+    plain: 1.45,
   },
   {
     verses: [
