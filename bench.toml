@@ -1,0 +1,9 @@
+name = "local-fanout-test"
+main = "bench-worker.ts"
+compatibility_date = "2025-09-01"
+[[durable_objects.bindings]]
+name = "BENCH"
+class_name = "Probe"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Probe"]

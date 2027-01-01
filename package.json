@@ -1,0 +1,30 @@
+{
+  "name": "gamehub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"wrangler dev --local --port 8787\" \"vite --host 0.0.0.0 --port 5180 --strictPort\"",
+    "build": "tsc && vite build",
+    "test": "node test.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "concurrently": "^9.2.5",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "wrangler": "^4.45.0",
+    "ws": "^8.23.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^6.0.2",
+    "lucide-react": "^1.98.0",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

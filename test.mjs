@@ -1,0 +1,96 @@
+import WebSocket from "ws";
+import assert from "node:assert/strict";
+import { setTimeout as wait } from "node:timers/promises";
+const url = "ws://127.0.0.1:8787/rooms/";
+async function until(f) {
+  for (let i = 0; i < 500; i++) {
+    if (f()) return;
+    await wait(10);
+  }
+  throw Error("Timed out " + f);
+}
+async function room(game) {
+  const code = Array.from(
+    crypto.getRandomValues(new Uint8Array(6)),
+    (v) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[v % 32],
+  ).join("");
+  const clients = [];
+  async function join(i, token) {
+    const ws = new WebSocket(url + code);
+    const c = {
+      ws,
+      send: (action, extra = {}) =>
+        ws.send(
+          JSON.stringify({ action, version: c.state?.version, ...extra }),
+        ),
+    };
+    ws.on("message", (raw) => {
+      const m = JSON.parse(raw);
+      assert(!m.state || (!m.state.sessions && !m.state.hands));
+      Object.assign(c, m);
+    });
+    ws.on("open", () =>
+      c.send(token ? "resume" : i ? "join" : "create", {
+        name: "Guest" + i,
+        avatar: i,
+        game,
+        token,
+      }),
+    );
+    await until(() => c.state || c.error);
+    return c;
+  }
+  for (let i = 0; i < 4; i++) clients.push(await join(i));
+  assert((await join(4)).error);
+  const host = clients[0];
+  async function sync() {
+    await until(() =>
+      clients.every((c) => c.state.version === host.state.version),
+    );
+  }
+  await sync();
+  async function act(c, name, extra = {}) {
+    const v = host.state.version;
+    c.send(name, extra);
+    await until(() => host.state.version > v);
+    await sync();
+  }
+  for (let round = 0; round < (game === "cards" ? 10 : 1); round++) {
+    for (const c of clients.slice(1)) await act(c, "ready");
+    await act(host, "start");
+    if (game === "cards") {
+      assert.equal(new Set(clients.flatMap((c) => c.hand)).size, 52);
+      const old = clients[1];
+      old.ws.close();
+      await until(() => host.state.players[1].away);
+      clients[1] = await join(1, old.token);
+      await sync();
+      assert.deepEqual(clients[1].hand, old.hand);
+      const other = clients.find((c) => c.id !== host.state.active);
+      other.error = null;
+      other.send("play", { cards: [other.hand[0]] });
+      await until(() => other.error);
+      assert.equal(
+        host.state.players.reduce((n, p) => n + p.count, 0),
+        52,
+      );
+      host.error = null;
+      host.send("play", { cards: [], version: host.state.version - 1 });
+      await until(() => host.error);
+      assert.match(host.error, /cập nhật/);
+      while (host.state.phase === "playing") {
+        const c = clients.find((c) => c.id === host.state.active);
+        await act(c, "play", {
+          cards: host.state.table.length ? [] : [c.hand[0]],
+        });
+      }
+      assert(clients.some((c) => !c.hand.length));
+    } else for (const c of clients) await act(c, "roll");
+    assert.equal(host.state.phase, "result");
+    await act(host, "reset");
+    assert(clients.every((c) => !c.hand.length && c.state.phase === "waiting"));
+  }
+  for (const c of clients) c.send("leave");
+  console.log(game, "4 players OK");
+}
+await Promise.all([room("cards"), room("dice")]);
