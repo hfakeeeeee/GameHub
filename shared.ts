@@ -3,6 +3,7 @@ export const boards = {
   "tien-len": "Tiến lên",
   loto: "Lô tô",
   blackjack: "Blackjack",
+  poker: "Poker",
   memory: "Lật hình Tết",
 };
 export type Board = keyof typeof boards;
@@ -91,10 +92,11 @@ export type State = {
   seq: number;
   chat: { id: string; name: string; text: string; at: number }[];
 
-  game: "cards" | "dice" | "loto" | "blackjack";
+  game: "cards" | "dice" | "loto" | "blackjack" | "poker";
   walletMessage?: string;
   bjMode?: "vn" | "international";
   bj?: import("./blackjack").Blackjack;
+  pk?: import("./poker").Poker;
   loto?: import("./loto").Loto;
   active: string;
   first: number | null;
@@ -111,14 +113,20 @@ export function turn(s: State) {
   return s.players.find((p) => !p.roll);
 }
 export const minBet = 2;
+// Games that bet coins from the GameHub wallet.
+export const betting = (game: State["game"]) =>
+  game === "blackjack" || game === "poker";
+export const seatLimit = (game: State["game"]) =>
+  ({ cards: 4, dice: 4, loto: 100, blackjack: 7, poker: 9 })[game];
 export function walletIssue(s: State) {
-  if (s.game !== "blackjack") return "";
+  if (!betting(s.game)) return "";
   if (s.walletMessage !== undefined) return s.walletMessage;
   const ready = s.players.filter((p) => p.coins >= minBet);
   if (!ready.length)
     return "Cần ít nhất 2 xu. Điểm danh hoặc lật hình ở trang chủ để nhận xu.";
-  if (s.bjMode === "vn") {
+  if (s.game === "poker" || s.bjMode === "vn") {
     if (ready.length < 2) return "Cần 2 người có ít nhất 2 xu mỗi người.";
+    if (s.game === "poker") return "";
     const required = (ready.length - 1) * minBet;
     if (!ready.some((p) => p.coins >= required))
       return "Cần một người có ít nhất " + required + " xu để cầm cái.";

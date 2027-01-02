@@ -7,6 +7,7 @@ import {
 } from "react";
 import { Face } from "./Face";
 import { Blackjack, BlackjackRules } from "./BlackjackTable";
+import { Poker, PokerRules } from "./PokerTable";
 import { QRCodeSVG } from "qrcode.react";
 import {
   Crown,
@@ -30,6 +31,8 @@ import {
 } from "lucide-react";
 import {
   walletIssue,
+  betting,
+  seatLimit,
   avatars,
   frames,
   canStart,
@@ -148,8 +151,7 @@ function Lobby({ r }: { r: Room }) {
       <section>
         <div className="line">
           <h3>
-            Người chơi · {s.players.length}/
-            {s.loto ? 100 : s.game === "blackjack" ? 7 : 4}
+            Người chơi · {s.players.length}/{seatLimit(s.game)}
           </h3>
           {host && (
             <button onClick={() => r.send("lock")}>
@@ -158,9 +160,7 @@ function Lobby({ r }: { r: Room }) {
             </button>
           )}
         </div>
-        <div
-          className={s.loto || s.game === "blackjack" ? "roster" : undefined}
-        >
+        <div className={s.loto || betting(s.game) ? "roster" : undefined}>
           {s.players.map((p) => (
             <div className="guest" key={p.id}>
               <div className={"ring trim-" + p.frame}>
@@ -180,7 +180,7 @@ function Lobby({ r }: { r: Room }) {
                           ? "Sẵn sàng"
                           : "Đang chờ"}{" "}
                   · {s.loto ? p.sheets + " tờ · " : ""}
-                  {s.game === "blackjack"
+                  {betting(s.game)
                     ? p.id === r.id
                       ? p.coins + " xu"
                       : "Ví GameHub"
@@ -236,7 +236,9 @@ function Lobby({ r }: { r: Room }) {
         {!s.locked && <Invite r={r} />}
       </section>
       <section>
-        {s.game === "blackjack" ? (
+        {s.game === "poker" ? (
+          <PokerRules />
+        ) : s.game === "blackjack" ? (
           <BlackjackRules mode={s.bjMode ?? "international"} />
         ) : s.loto ? (
           <LotoSettings room={r} />
@@ -598,8 +600,9 @@ export function Table(props: Props) {
   }, [panel, recent]);
   useEffect(() => {
     if (s.phase === "result") {
-      open("");
-      if (!s.loto && !s.bj) beep("win");
+      // Poker hands follow each other, so keep the chat open.
+      if (!s.pk) open("");
+      if (!s.loto && !s.bj && !s.pk) beep("win");
     }
   }, [s.phase]);
   useEffect(() => {
@@ -621,19 +624,21 @@ export function Table(props: Props) {
       <div className="tools">
         <div>
           <h2>
-            {s.game === "blackjack"
-              ? s.bjMode === "vn"
-                ? "Xì Dách"
-                : "Blackjack"
-              : s.loto
-                ? "Lô tô"
-                : cards
-                  ? "Tiến lên miền Nam"
-                  : "Tung xúc xắc"}
+            {s.game === "poker"
+              ? "Poker"
+              : s.game === "blackjack"
+                ? s.bjMode === "vn"
+                  ? "Xì Dách"
+                  : "Blackjack"
+                : s.loto
+                  ? "Lô tô"
+                  : cards
+                    ? "Tiến lên miền Nam"
+                    : "Tung xúc xắc"}
           </h2>
           <small>
             Phòng {r.code}{" "}
-            {s.game !== "blackjack" && s.round > 0 ? " · Ván " + s.round : ""}
+            {!betting(s.game) && s.round > 0 ? " · Ván " + s.round : ""}
           </small>
         </div>
         {(cards || s.loto) && s.phase !== "playing" && (
@@ -646,7 +651,7 @@ export function Table(props: Props) {
             {me.coins}
           </button>
         )}
-        {(cards || s.loto || s.game === "blackjack") && (
+        {(cards || s.loto || betting(s.game)) && (
           <button
             className="icon"
             title="Lịch sử"
@@ -671,6 +676,8 @@ export function Table(props: Props) {
       </div>
       {s.phase === "waiting" ? (
         <Lobby r={r} />
+      ) : s.pk ? (
+        <Poker room={r} beep={beep} />
       ) : s.bj ? (
         <Blackjack key={s.round} room={r} beep={beep} />
       ) : s.loto && s.phase === "playing" ? (
@@ -797,8 +804,9 @@ export function Table(props: Props) {
               <div className="shop">
                 <p>
                   Bạn có <strong>{me.coins} xu</strong>. Tiến lên cộng trừ xu
-                  theo điểm, Blackjack theo mức cược, Lô tô tốn 1 xu mỗi tờ.
-                  Điểm danh và Lật hình Tết ở trang chủ giúp kiếm thêm xu.
+                  theo điểm, Blackjack và Poker theo mức cược, Lô tô tốn 1 xu
+                  mỗi tờ. Điểm danh và Lật hình Tết ở trang chủ giúp kiếm thêm
+                  xu.
                   {profile
                     ? " Xu và khung theo hồ sơ khách trên trình duyệt này qua các phòng. Xóa dữ liệu trang sẽ mất quyền truy cập hồ sơ."
                     : " Xu và khung chỉ dùng ở ghế này trong phòng."}

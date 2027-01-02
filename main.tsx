@@ -24,6 +24,7 @@ import { avatars } from "./shared";
 import { useRoom, initialCode } from "./connection";
 
 import { BlackjackRules } from "./BlackjackTable";
+import { PokerRules } from "./PokerTable";
 import { LotoRules } from "./Lottery";
 const games = [
   ["Tiến lên miền Nam", "2–4", "Đánh hết 13 lá bài trước đối thủ."],
@@ -34,7 +35,7 @@ const games = [
   ],
   ["Blackjack", "1–7", "Xì Dách Việt Nam hoặc Blackjack quốc tế."],
   ["Cờ cá ngựa", "2–4", "Tung xúc xắc, đưa cả đội ngựa về đích."],
-  ["Poker", "2–9", "Texas Hold’em với chip miễn phí, đặt lại sau mỗi trận."],
+  ["Poker", "2–9", "Texas Hold’em cược bằng xu, tối đa 15 ván."],
   [
     "Cờ tỉ phú",
     "2–6",
@@ -295,8 +296,8 @@ function App() {
                   >
                     <div className="cover">
                       <div className="art" style={art(i)} />
-                      <span className={i > 2 ? "tag" : "tag live"}>
-                        {i > 2 ? "Sắp ra mắt" : "Chơi ngay"}
+                      <span className={i > 2 && i !== 4 ? "tag" : "tag live"}>
+                        {i > 2 && i !== 4 ? "Sắp ra mắt" : "Chơi ngay"}
                       </span>
                     </div>
                     <div className="desc">
@@ -325,11 +326,13 @@ function App() {
               <p>
                 {r.data?.state.game === "loto"
                   ? "Nếu rời giữa ván, bạn mất tờ đang chơi và số xu đã mua tờ."
-                  : r.data?.state.game === "blackjack"
-                    ? "Khi đã chốt đặt xu, rời bàn vẫn tính thắng thua. Máy sẽ tự chơi phần còn lại."
-                    : r.data?.state.game === "dice"
-                      ? "Bạn sẽ rời bàn xúc xắc."
-                      : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
+                  : r.data?.state.game === "poker"
+                    ? "Rời giữa ván thì bài của bạn bị bỏ và số xu đã cược ở lại pot. Nếu đã tất tay, ván vẫn tính thắng thua."
+                    : r.data?.state.game === "blackjack"
+                      ? "Khi đã chốt đặt xu, rời bàn vẫn tính thắng thua. Máy sẽ tự chơi phần còn lại."
+                      : r.data?.state.game === "dice"
+                        ? "Bạn sẽ rời bàn xúc xắc."
+                        : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
               </p>
               <button
                 className="primary"
@@ -348,7 +351,9 @@ function App() {
                 Tạo phòng rồi gửi liên kết, mã hoặc QR cho bạn bè. Khi mọi người
                 sẵn sàng, chủ phòng bắt đầu ván.
               </p>
-              {r.data?.state.game === "blackjack" ? (
+              {r.data?.state.game === "poker" ? (
+                <PokerRules />
+              ) : r.data?.state.game === "blackjack" ? (
                 <BlackjackRules mode={r.data.state.bjMode ?? "international"} />
               ) : r.data?.state.game === "loto" ? (
                 <LotoRules />
@@ -360,6 +365,7 @@ function App() {
                     <>
                       <LotoRules />
                       <BlackjackRules />
+                      <PokerRules />
                     </>
                   )}
                 </>
@@ -372,19 +378,23 @@ function App() {
               <p>
                 {games[index][1]} người · {games[index][2]}
               </p>
-              {index <= 2 ? (
+              {index <= 2 || index === 4 ? (
                 <>
                   <button
                     className="primary"
                     onClick={() => {
-                      choose(["cards", "loto", "blackjack"][index]);
+                      choose(
+                        ["cards", "loto", "blackjack", "", "poker"][index],
+                      );
                       setBjMode("vn");
                       show("create");
                     }}
                   >
                     Tạo phòng <ArrowRight />
                   </button>
-                  {index === 2 ? (
+                  {index === 4 ? (
+                    <PokerRules />
+                  ) : index === 2 ? (
                     <BlackjackRules />
                   ) : index === 1 ? (
                     <LotoRules />
@@ -434,6 +444,7 @@ function App() {
                     <option value="cards">Tiến lên miền Nam</option>
                     <option value="loto">Lô tô</option>
                     <option value="blackjack">Blackjack</option>
+                    <option value="poker">Poker</option>
                     <option value="dice">Tung xúc xắc · Chơi thử</option>
                   </select>
                 </label>

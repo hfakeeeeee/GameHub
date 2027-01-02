@@ -7,7 +7,7 @@ export type Reward = {
   earned: number;
 };
 export type Settlement = {
-  game?: "loto" | "tien-len" | "blackjack";
+  game?: "loto" | "tien-len" | "blackjack" | "poker";
   hold?: string;
   match: string;
   at: string;
@@ -79,8 +79,9 @@ export async function equip(
 
 // Lock in guest order. Replaying the same hold reads its original decision.
 // Only final results have earned coins and count as games.
-export async function reserveBlackjack(
+export async function reserve(
   url: string,
+  game: "blackjack" | "poker",
   hold: string,
   amounts: { guest_hash: string; amount: number }[],
 ) {
@@ -96,13 +97,13 @@ export async function reserveBlackjack(
  SELECT bool_and(p.coins>=r.amount AND r.amount>0) AS ok FROM requested r JOIN public.gh_players p USING(guest_hash)
  ), held AS (
  INSERT INTO public.gh_results(match_id,guest_hash,game,place,delta,earned,played_at)
- SELECT ${hold}::uuid,guest_hash,'blackjack-hold',2,CASE WHEN ok THEN -amount ELSE 0 END,0,now()
+ SELECT ${hold}::uuid,guest_hash,${game + "-hold"},2,CASE WHEN ok THEN -amount ELSE 0 END,0,now()
  FROM requested CROSS JOIN decision ORDER BY guest_hash
  ON CONFLICT(match_id,guest_hash) DO NOTHING RETURNING guest_hash,delta
  )
  UPDATE public.gh_players p SET coins=p.coins+h.delta,updated_at=now() FROM held h WHERE p.guest_hash=h.guest_hash`,
     sql`SELECT p.guest_hash,p.coins,-r.delta AS held FROM public.gh_players p JOIN public.gh_results r USING(guest_hash)
- WHERE r.match_id=${hold}::uuid AND r.game='blackjack-hold'`,
+ WHERE r.match_id=${hold}::uuid AND r.game=${game + "-hold"}`,
   ]);
   if (balances.length !== amounts.length) throw Error("Missing wallet");
   return balances as { guest_hash: string; coins: number; held: number }[];
@@ -121,7 +122,7 @@ export async function settle(url: string, batch: Settlement) {
  )
  UPDATE public.gh_players p SET coins=GREATEST(-10,p.coins+r.earned-COALESCE(h.delta,0)),games=p.games+1,
  wins=p.wins+(r.place=1)::int,points=p.points+r.delta,updated_at=now()
- FROM posted r LEFT JOIN public.gh_results h ON h.match_id=${batch.hold ?? null}::uuid AND h.guest_hash=r.guest_hash AND h.game='blackjack-hold' WHERE p.guest_hash=r.guest_hash`,
+ FROM posted r LEFT JOIN public.gh_results h ON h.match_id=${batch.hold ?? null}::uuid AND h.guest_hash=r.guest_hash AND h.game=${batch.game + "-hold"} WHERE p.guest_hash=r.guest_hash`,
     sql`SELECT p.guest_hash,p.coins,p.owned,p.frame,p.games,p.wins,p.points
  FROM public.gh_players p JOIN public.gh_results r USING(guest_hash)
  WHERE r.match_id=${batch.match}::uuid`,

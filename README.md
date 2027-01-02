@@ -14,7 +14,7 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 - Trong phòng chờ, chủ phòng được khóa phòng, mời người chơi ra và chuyển quyền. Khung chat giữ 30 tin nhắn gần nhất trong phòng. Tối đa 4 tin trong 5 giây mỗi ghế.
 - Tung xúc xắc là vòng thử kết nối tùy chọn trong mục Tạo phòng.
 - Sau khi mất kết nối, tải lại cùng tab để lấy lại ghế trong 90 giây. Khi người chơi rời hẳn hoặc hết hạn giữ ghế trong ván Tiến lên, máy tiếp quản ghế đó. Quyền chủ phòng chuyển cho người thật còn lại, ưu tiên người đang kết nối. Phòng được dọn khi không còn người thật.
-- Bốn trò còn lại mới có thẻ giới thiệu.
+- Cờ cá ngựa và Cờ tỉ phú mới có thẻ giới thiệu.
 
 ## Blackjack
 
@@ -38,6 +38,17 @@ Chủ phòng chọn luật lúc tạo phòng. Xì Dách Việt Nam là mặc đ�
 - Máy dùng 6 bộ bài, dừng ở 17 kể cả 17 mềm. Blackjack tự nhiên trả 3:2, thắng thường trả 1:1, hòa hoàn xu. Chủ phòng chọn ván tiếp hoặc về sảnh để bắt đầu trận mới.
 
 Chạy `npm run test:blackjack` với Worker, Vite local và Chrome để kiểm tra luật, phòng nhiều người và bố cục. Chạy `npm run test:blackjack:wallet` để kiểm tra ví trên nhánh Neon development: ví thiếu xu, một ví ở hai bàn, rời giữa ván và database chậm.
+
+## Poker
+
+Texas Hold’em No Limit cho 2–9 người thật, cược bằng ví xu GameHub. Trò này cần hồ sơ Neon và trang mở bằng HTTPS hoặc localhost.
+
+- Cần ít nhất 2 xu để được chia bài, mỗi ván mang tối đa 200 xu. Trận có tối đa 15 ván. Mức đặt trước là 1/2, lên 2/4 từ ván 6 và 3/6 từ ván 11. Ván sau tự chia, chủ phòng có thể về phòng chờ giữa hai ván.
+- Mỗi lượt có 25 giây, người mất mạng có 6 giây. Hết giờ tự Xem nếu không phải trả thêm, còn lại thì bỏ bài. Mức tố tối thiểu bằng lần tố trước. Tất tay thiếu mức đó không cho người đã hành động tố lại.
+- Tất tay khác mức thì tách pot phụ, phần không ai theo được trả lại. Bằng bài thì chia đều, xu lẻ cho người ngồi gần sau nút D. Khi không còn ai cược được, cả bàn ngửa bài rồi lật nốt bài chung.
+- Khi bắt đầu ván, máy chủ giữ số xu mang vào rồi mới chia, hết ván hoàn lại và cộng trừ kết quả. Nếu ví vừa bị tiêu ở phòng khác, ván bị hủy rồi chia lại, không ai mất xu. Nếu database chậm, phòng thử lại mỗi 5 giây, không trừ hai lần.
+- Rời giữa ván thì bỏ bài, xu đã cược ở lại pot. Đã tất tay thì ván vẫn tính. Người mất mạng không được chia ván sau cho tới khi vào lại. Bài riêng và bộ bài chỉ nằm trên máy chủ cho tới lúc ngửa.
+- Chạy `npm run test:poker` để kiểm tra luật. Chạy `npm run test:poker:wallet` và `npm run test:poker:ui` với Worker, Vite local và nhánh Neon development để kiểm tra ví và giao diện.
 
 ## Lô tô
 
