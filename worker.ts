@@ -13,6 +13,7 @@ import { Solo, soloRequest } from "./solo";
 export { Solo };
 import { deal, play, moves, schedule, type Hands } from "./cards";
 import {
+  reactions,
   avatars,
   player,
   defaults,
@@ -467,6 +468,7 @@ export class Room {
   webSocketError(ws: WebSocket) {
     this.webSocketClose(ws);
   }
+  private lastReaction = new WeakMap<WebSocket, number>();
   limits = new WeakMap<WebSocket, number[]>();
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     return this.handle(ws, raw);
@@ -612,6 +614,41 @@ export class Room {
     }
     if (s.game === "loto") {
       const l = s.loto!;
+      if (
+        m.action === "react" &&
+        s.phase === "playing" &&
+        m.round === s.round &&
+        reactions.includes(m.emoji)
+      ) {
+        if (now - (this.lastReaction.get(ws) ?? 0) < 900) return;
+        this.lastReaction.set(ws, now);
+        const event = JSON.stringify({
+          reaction: {
+            emoji: m.emoji,
+            name: p.name,
+            at: now,
+            id: crypto.randomUUID(),
+          },
+          round: s.round,
+        });
+        for (const peer of this.ctx.getWebSockets())
+          if (peer.readyState === 1 && peer.deserializeAttachment())
+            peer.send(event);
+        return;
+      }
+      if (m.action === "again" && s.phase === "result" && m.round === s.round) {
+        if (!host && typeof m.ready === "boolean") {
+          p.ready = m.ready;
+          return this.save();
+        }
+        if (host && m.ready === undefined && canStart(s)) {
+          this.reset();
+          s.phase = "playing";
+          this.data.slips = startLoto(s);
+          return this.save();
+        }
+        return fail("Chờ mọi người đồng ý chơi tiếp.");
+      }
       if (
         m.action === "ready" &&
         s.phase === "waiting" &&

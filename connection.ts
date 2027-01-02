@@ -3,6 +3,7 @@ import type { State } from "./shared";
 type Snapshot = {
   slip?: import("./loto").Slips[string];
   offset?: number;
+  reactions?: { id: string; emoji: string; name: string; at: number }[];
   state: State;
   hand: number[];
   profile?: {
@@ -86,6 +87,17 @@ export function useRoom() {
         identify(m.id);
         setCode(room);
       }
+      if (m.reaction) {
+        set((old) =>
+          old && old.state.round === m.round && old.state.phase === "playing"
+            ? {
+                ...old,
+                reactions: [...(old.reactions ?? []).slice(-7), m.reaction],
+              }
+            : old,
+        );
+        return;
+      }
       if (m.marks) {
         set((old) =>
           old?.slip && old.state.round === m.round
@@ -97,7 +109,13 @@ export function useRoom() {
       if (m.state) {
         m.offset = m.serverTime ? m.serverTime - Date.now() : 0;
         connect(false);
-        set(m);
+        set((old) =>
+          old?.state.round === m.state.round &&
+          old?.state.phase === "playing" &&
+          m.state.phase === "playing"
+            ? { ...m, reactions: old.reactions }
+            : m,
+        );
         warn("");
       }
     };

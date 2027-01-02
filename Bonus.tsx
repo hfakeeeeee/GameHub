@@ -13,7 +13,7 @@ import type { Reply } from "./solo";
 import type { Wallet } from "./profiles";
 import "./bonus.css";
 
-async function ask(
+export async function ask(
   action: string,
   extra: Record<string, unknown> = {},
 ): Promise<Reply> {

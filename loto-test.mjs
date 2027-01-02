@@ -14,6 +14,7 @@ import {
   startLoto,
   timeline,
   nextDraw,
+  nearCount,
   pickVerse,
   callEndsAt,
   finishLoto,
@@ -185,6 +186,20 @@ const win = (slip, called) => {
     assert.equal(new Set(verses.slice(i, i + 3)).size, 3);
   assert(verses.every((v, i) => v !== verses[i - 1]));
 }
+// One waiting player counts once even with multiple sheets.
+{
+  const {
+    s,
+    slips,
+    ids: [a, b],
+  } = table([2, 1]);
+  s.loto.called = [1, 2, 3, 4];
+  slips[a].tickets = [[[1, 2, 3, 4, 5]], [[1, 2, 3, 4, 6]]];
+  slips[b].tickets = [[[11, 12, 13, 14, 15]]];
+  assert.equal(nearCount(s, slips), 1);
+  s.loto.called.push(5);
+  assert.equal(nearCount(s, slips), 0);
+}
 const count = Number(process.argv[2] || 4);
 const code = Array.from(
   crypto.getRandomValues(new Uint8Array(6)),
@@ -218,7 +233,8 @@ async function enter(i, token) {
   ws.on("message", (raw) => {
     const m = JSON.parse(raw);
     assert(!m.state?.slips && !m.state?.accounts);
-    if (m.marks) c.slip.marks = m.marks;
+    if (m.reaction) c.reaction = m.reaction;
+    else if (m.marks) c.slip.marks = m.marks;
     else Object.assign(c, m);
   });
   await once(ws, "open");
@@ -294,6 +310,11 @@ if (count < 10) {
   await until(() => !host.state.loto.auto);
   await ready();
   const guest = clients[1];
+  const version = host.state.version;
+  guest.send("react", { emoji: "🔥" });
+  await until(() => clients.every((c) => c.reaction?.emoji === "🔥"));
+  assert.equal(host.state.version, version);
+  assert.equal(host.state.chat.length, 0);
   guest.send("draw");
   await until(() => guest.error);
   guest.send("claim");
@@ -403,8 +424,28 @@ if (count < 10) {
     "winners",
     wins.length,
   );
-  host.send("reset");
-  await until(() => clients.every((c) => c.state.phase === "waiting"));
-  assert.equal(host.state.loto.called.length, 0);
+  if (assist) {
+    const round = host.state.round;
+    host.send("again");
+    await until(() => host.error);
+    assert.equal(host.state.phase, "result");
+    for (const client of clients.slice(1))
+      client.send("again", { ready: true });
+    await until(() => host.state.players.slice(1).every((p) => p.ready));
+    host.send("again");
+    await until(() =>
+      clients.every(
+        (c) => c.state.phase === "playing" && c.state.round === round + 1,
+      ),
+    );
+    assert(
+      clients.every((c) => !c.slip.marks.length && !c.state.loto.called.length),
+    );
+    console.log("Quick replay OK");
+  } else {
+    host.send("reset");
+    await until(() => clients.every((c) => c.state.phase === "waiting"));
+    assert.equal(host.state.loto.called.length, 0);
+  }
 }
 for (const c of clients) c.send("leave");

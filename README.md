@@ -42,6 +42,21 @@ Chọn Lô tô rồi tạo phòng cho 2–100 người. Mời bạn bè bằng m
 - Không tự gộp tài sản từ các phòng trước đây qua tên hiển thị. Khi mở nhiều phòng, ví được đọc lại lúc vào phòng, mua khung hoặc đồng bộ kết quả.
 - `npm run test:profiles` cần Worker local và `.dev.vars` cùng trỏ vào nhánh thử nghiệm. Lệnh tạo hồ sơ QA, kiểm tra cộng thưởng, giao dịch trùng, đổi tên và vào phòng mới. Chỉ chạy với dữ liệu phát triển.
 
+## Lô tô 2.1
+
+- Mỗi người chỉ được tính một lần vào số người chờ, kể cả khi có nhiều hàng đạt 4/5. Không công bố vé, tên hay số còn thiếu. Kinh hụt vẫn khóa 3 lượt. Khi có người chờ, lồng quay đổi màu và có hiệu ứng trống trước số tiếp theo.
+- Chế độ Hò dùng các đoạn bình luận riêng cho người chờ, nhiều người cùng chờ, ván dài, kinh hụt và kết quả. Ưu tiên gọi số nếu khoảng nghỉ ngắn. Đọc số giữ lời gọi ngắn. Ba thanh âm lượng lưu trên thiết bị.
+- Biểu tượng mặt cười cạnh vé gửi cảm xúc tạm thời trong phòng, tối đa một lần mỗi 900 ms mỗi kết nối. Không ghi vào chat hoặc Neon.
+- Sau khi chốt, mọi khách cần xác nhận lại trước khi chủ phòng có thể chơi tiếp. Cài đặt và số tờ được giữ, giới hạn theo số dư mới. Muốn thay đổi thì về phòng chờ.
+
+## Bảng xếp hạng
+
+Bấm cúp ở trang chủ. Mỗi bảng lấy 20 người đầu và hạng của hồ sơ hiện tại nếu nằm ngoài danh sách. Bằng xu thì đồng hạng. Không trả mã nhận diện hồ sơ. Nhấn làm mới sau khi đồng bộ xong kết quả.
+- Tổng dùng số dư ví hiện tại, gồm thưởng và chi mua khung. Người chỉ mở trang chưa có hoạt động không vào bảng.
+- Tiến lên và Lô tô tính tổng xu ròng đã ghi trong gh_results theo từng trò. Lật hình Tết tính phần thưởng memory trong gh_bonus. Ví dùng chung nên các bảng trò chơi không cộng lại thành số dư ví.
+- Cần chạy đủ hai migration 001 và 002. Không tạo bảng phụ. Tên hiển thị và avatar của hồ sơ có hoạt động sẽ xuất hiện trên BXH chung.
+- Chạy npm run test:stage với Worker và Vite local trên nhánh dữ liệu thử nghiệm. Bài thử dùng hai phiên Chrome và tạo dữ liệu QA.
+
 ## Kiểm tra
 
 Khi máy chủ đang chạy, dùng `npm test` để thử luật, mô phỏng 100 ván, chạy bàn bốn người và kiểm tra quyền phòng. `npm run test:ui` dùng Chrome đã cài để kiểm tra hai phiên, giao diện nhỏ và một người chơi với ba bot. `npm run build` kiểm tra TypeScript và tạo bản web trong dist.

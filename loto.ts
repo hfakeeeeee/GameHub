@@ -16,6 +16,8 @@ export type Loto = {
   at: number;
   verse: number;
   usedVerses?: Record<number, number[]>;
+  near: number;
+  cue: "close" | "crowd" | "long" | null;
   paused: boolean;
   checking: boolean;
   claims: string[];
@@ -43,6 +45,8 @@ export const settings = (old?: Loto): Loto => ({
   at: 0,
   verse: 0,
   usedVerses: old?.usedVerses ?? {},
+  near: 0,
+  cue: null,
   paused: false,
   checking: false,
   claims: [],
@@ -87,7 +91,10 @@ export const checkTime = (l: Loto) =>
 export function nextDraw(l: Loto, now = Date.now()) {
   if (!l.called.length) return now + (l.mode === "ho" ? 6000 : 2000);
   if (l.mode === "doc") return Math.max(now + 1500, l.at + l.seconds * 1000);
-  return Math.max(now + 1500, l.at + timeline(l).end * 1000 + 1800);
+  return Math.max(
+    now + 1500,
+    l.at + timeline(l).end * 1000 + (l.cue ? 3000 : 2100),
+  );
 }
 function random(n: number) {
   let v;
@@ -182,6 +189,17 @@ export const filled = (slip: Slip) =>
   });
 export const reached = (slip: Slip, called: number[]) =>
   slip.tickets.flat().find((row) => complete(row, called));
+// Count players, not sheets. Never broadcast the waiting number or player.
+export function nearCount(s: State, slips: Slips) {
+  const seen = new Set(s.loto!.called);
+  return s.players.filter((p) => {
+    const rows = slips[p.id].tickets.flat();
+    return (
+      !rows.some((row) => row.every((n) => seen.has(n))) &&
+      rows.some((row) => row.filter((n) => seen.has(n)).length === 4)
+    );
+  }).length;
+}
 export function draw(s: State, slips: Slips) {
   const l = s.loto!;
   if (s.phase !== "playing" || l.checking || l.paused || l.called.length >= 90)
@@ -193,6 +211,16 @@ export function draw(s: State, slips: Slips) {
   l.called.push(n);
   l.at = Date.now();
   l.verse = l.mode === "ho" ? pickVerse(l, n) : 0;
+  const previous = l.near ?? 0;
+  l.near = nearCount(s, slips);
+  l.cue =
+    l.near >= 5 && previous < 5
+      ? "crowd"
+      : l.near && !previous
+        ? "close"
+        : l.called.length === 35 && !l.near
+          ? "long"
+          : null;
   l.checking =
     l.assist && s.players.some((p) => reached(slips[p.id], l.called));
   s.deadline = l.checking
@@ -267,6 +295,7 @@ export function finishLoto(s: State, slips: Slips) {
   const share = l.winners.length ? Math.ceil(l.pot / l.winners.length) : 0;
   for (const p of s.players) {
     const win = l.winners.some((v) => v.id === p.id);
+    p.ready = false;
     p.place = win ? 1 : 2;
     p.delta = win ? 3 : 0;
     // The sheets are paid back when nobody wins.

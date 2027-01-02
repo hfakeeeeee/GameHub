@@ -39,7 +39,7 @@ import {
 import { beats, grouped, moves, ranks, suits, sort } from "./cards";
 import type { Room } from "./connection";
 import "./table.css";
-import { Lottery, LotoSettings, LotoResults } from "./Lottery";
+import { Lottery, LotoSettings, LotoResults, PlayAgain } from "./Lottery";
 type Props = {
   sound: boolean;
   room: Room;
@@ -602,7 +602,7 @@ export function Table(props: Props) {
   useEffect(() => {
     if (s.phase === "result") {
       open("");
-      beep("win");
+      if (!s.loto) beep("win");
     }
   }, [s.phase]);
   useEffect(() => {
@@ -717,13 +717,15 @@ export function Table(props: Props) {
                     {profile?.pending ? "Đang đồng bộ…" : "Chọn khung avatar"}
                   </button>
                   {s.loto ? (
-                    <LotoResults room={r} />
+                    <LotoResults room={r} sound={props.sound} />
                   ) : (
                     <Scores round={result} />
                   )}
                 </>
               )}
-              {host ? (
+              {s.loto ? (
+                <PlayAgain room={r} />
+              ) : host ? (
                 <button className="primary" onClick={() => r.send("reset")}>
                   Về phòng chờ
                 </button>

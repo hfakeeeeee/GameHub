@@ -1,0 +1,265 @@
+.ticketActions .funTools {
+  display: flex;
+  position: relative;
+  gap: 5px;
+}
+.ticketActions .funTools button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 1px solid #fff2;
+  background: #ffffff12;
+}
+.ticketActions .funTools button[aria-expanded="true"] {
+  color: #ffdc55;
+}
+.emojiTray {
+  display: flex;
+  position: absolute;
+  bottom: calc(100% + 9px);
+  left: 0;
+  background: #151c37;
+  z-index: 6;
+  box-shadow: 0 6px 32px #0007;
+  border-radius: 16px;
+  padding: 5px;
+  gap: 3px;
+}
+.ticketActions .emojiTray button {
+  padding: 4px;
+  font-size: 21px;
+}
+.airReactions,
+.fireworks {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 12;
+}
+.rise {
+  position: absolute;
+  bottom: 16%;
+  text-align: center;
+  font-size: 48px;
+  animation: floatUp 2.5s ease-out forwards;
+}
+.rise small {
+  background: #10192cdf;
+  color: white;
+  padding: 3px 9px;
+  border-radius: 18px;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes floatUp {
+  0% {
+    transform: translate(-50%, 0) scale(0.4);
+  }
+  16% {
+    transform: translate(-48%, -8vh) scale(1.1);
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-68%, -51vh);
+    opacity: 0;
+  }
+}
+.falseCall {
+  position: fixed;
+  left: 50%;
+  top: 15%;
+  z-index: 15;
+  pointer-events: none;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 22px;
+  border: 2px solid #ff8594;
+  background: linear-gradient(110deg, #711d45, #c2384b);
+  box-shadow: 0 14px 42px #10061f66;
+  padding: 12px 18px;
+  width: max-content;
+  max-width: 94vw;
+  animation: whoops 3s both;
+}
+.falseCall strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.falseCall b {
+  background: #421735;
+  font-size: 30px;
+  width: 46px;
+  height: 46px;
+}
+.game .falseCall small {
+  color: #ffddd3;
+}
+.falseCall span {
+  font-size: 42px;
+  font-weight: 1000;
+  line-height: 1;
+}
+@keyframes whoops {
+  0% {
+    transform: translate(-50%, -60%) scale(0.5);
+  }
+  8%,
+  15% {
+    transform: translate(-54%, 0) rotate(-4deg);
+  }
+  12%,
+  18% {
+    transform: translate(-46%, 0) rotate(4deg);
+  }
+  26%,
+  82% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -60%);
+    opacity: 0;
+  }
+}
+.lottery.highStakes .drawPanel {
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    #d66022,
+    #871f51 54%,
+    #3a1949
+  );
+  animation: hotPulse 1.24s ease-in-out infinite alternate;
+}
+@keyframes hotPulse {
+  from {
+    box-shadow: inset 0 0 0 1px #ffba6366;
+  }
+  to {
+    box-shadow:
+      inset 0 0 0 2px #ffbc61,
+      inset 0 0 34px #ff671955;
+  }
+}
+.onDeck {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  background: #421535ef;
+  color: #ffdc70;
+  white-space: nowrap;
+  border-radius: 22px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 900;
+}
+.soundMix label span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.soundMix output {
+  color: var(--gold);
+}
+.soundMix input {
+  accent-color: #ffda58;
+  min-height: 30px;
+  padding: 0;
+  cursor: pointer;
+}
+.replay {
+  width: 100%;
+  margin-top: 12px;
+}
+.replay > div {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.finale .replay button {
+  flex: 1;
+  margin: 0;
+  padding: 10px 6px;
+  font-size: 15px;
+}
+.fireworks div {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  box-shadow:
+    0 -75px #fce270,
+    38px -65px #fb5e72,
+    65px -38px #77ffd4,
+    75px 0 #ffd558,
+    65px 38px #fb5e72,
+    38px 65px #ffae56,
+    0 75px #fff,
+    -38px 65px #77ffd4,
+    -65px 38px #ffd558,
+    -75px 0 #ffae56,
+    -65px -38px #fb5e72,
+    -38px -65px #fff;
+  animation: burst 1.1s ease-out both 2;
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(54px) rotate(22deg) scale(1.65);
+  }
+}
+@media (max-width: 800px), (max-height: 600px) {
+  .onDeck {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
+  .ticketActions {
+    gap: 6px;
+  }
+  .ticketActions .funTools button {
+    padding: 5px;
+  }
+  .ticketActions .emojiTray button {
+    padding: 3px;
+  }
+  .game .ticketActions small {
+    font-size: 11px;
+  }
+  .finale .replay button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 420px), (min-width: 801px) and (max-width: 1100px) {
+  .drawPanel .readOut span {
+    display: none;
+  }
+  .drawPanel .readOut {
+    min-width: 31px;
+    padding: 4px;
+  }
+  .lottery .drawPanel .readOut svg {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fireworks {
+    display: none;
+  }
+  .rise {
+    transform: translateX(-50%);
+  }
+}

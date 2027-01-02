@@ -1,5 +1,14 @@
+import { ranking } from "./ranking.ts";
 import { bonus, guestHash, loadProfile, type Wallet } from "./profiles.ts";
-import { checkinCoins, dailyCap, pairs, reward } from "./shared.ts";
+import {
+  boards,
+  type Standing,
+  type Board,
+  checkinCoins,
+  dailyCap,
+  pairs,
+  reward,
+} from "./shared.ts";
 export type Flip = {
   symbol: number;
   // Null for the first card of a pair.
@@ -9,6 +18,7 @@ export type Flip = {
 export type Reply = {
   error?: string;
   wallet?: Wallet;
+  ranking?: Standing[];
   game?: string;
   flip?: Flip;
 };
@@ -99,6 +109,15 @@ export class Solo {
     const hash = m.hash as string,
       url = this.env.DATABASE_URL;
     if (!url) return { error: "Máy chủ chưa bật hồ sơ khách." };
+    if (m.action === "ranking") {
+      if (typeof m.board !== "string" || !Object.hasOwn(boards, m.board))
+        return { error: "Bảng xếp hạng không hợp lệ." };
+      try {
+        return { ranking: await ranking(url, hash, m.board as Board) };
+      } catch {
+        return { error: "Chưa tải được bảng xếp hạng. Thử lại nhé." };
+      }
+    }
     if (m.action === "wallet" || m.action === "checkin") {
       const name = typeof m.name === "string" ? m.name.trim() : "";
       const avatar = Number.isInteger(m.avatar) ? Number(m.avatar) : 0;

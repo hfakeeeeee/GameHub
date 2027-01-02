@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Gamepad2,
+  Trophy,
   Plus,
   LogIn,
   UsersRound,
@@ -13,6 +14,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { Table } from "./Table";
+import { Rankings } from "./Rankings";
 import { Bonus } from "./Bonus";
 import "@fontsource-variable/nunito";
 
@@ -188,6 +190,17 @@ function App() {
             <Gamepad2 size={36} strokeWidth={2.7} />
             Game<span>Hub</span>
           </div>
+          {!r.data && (
+            <button
+              className="boardOpen"
+              aria-label="Bảng xếp hạng"
+              title="Bảng xếp hạng"
+              onClick={() => show("ranking")}
+            >
+              <Trophy />
+              <span>BXH</span>
+            </button>
+          )}
           <button
             className="icon"
             aria-label={sound ? "Tắt âm thanh" : "Bật âm thanh"}
@@ -301,7 +314,9 @@ function App() {
       {r.busy && <div className="connecting">Đang kết nối…</div>}
       {modal && (
         <Modal close={close}>
-          {modal === "leave" ? (
+          {modal === "ranking" ? (
+            <Rankings />
+          ) : modal === "leave" ? (
             <>
               <h2>Rời phòng?</h2>
               <p>
@@ -445,6 +460,10 @@ function App() {
                       onChange={(e) => setName(e.target.value)}
                     />
                   </label>
+                  <small>
+                    Tên và avatar sẽ hiện trên bảng xếp hạng khi bạn chơi hoặc
+                    nhận xu.
+                  </small>
                   <label>Chọn avatar</label>
                   <div className="avatars">
                     {avatars.map((v, i) => (

@@ -1,3 +1,18 @@
+export const boards = {
+  all: "Tổng",
+  "tien-len": "Tiến lên",
+  loto: "Lô tô",
+  memory: "Lật hình Tết",
+};
+export type Board = keyof typeof boards;
+export type Standing = {
+  nickname: string;
+  avatar: number;
+  coins: number;
+  rank: number;
+  mine: boolean;
+};
+
 export type Rules = {
   seconds: number;
   instant: boolean;

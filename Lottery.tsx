@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import {
   AudioLines,
+  SlidersHorizontal,
+  SmilePlus,
   Pause,
   Play,
   Settings2,
@@ -26,12 +28,13 @@ import {
   lastTime,
   type Loto,
 } from "./loto";
-import { lowest } from "./shared";
-import { createCaller, type Caller } from "./caller";
+import { lowest, avatars, reactions, canStart } from "./shared";
+import { createCaller, getMix, type Mix, type Caller } from "./caller";
 import { Cage } from "./Cage";
 import type { Room } from "./connection";
 import "@fontsource/anton/400.css";
 import "./loto.css";
+import "./stage.css";
 
 export function LotoRules() {
   return (
@@ -233,6 +236,13 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
     [history, open] = useState(false);
   const [voice, toggle] = useState(localStorage["gamehub.voice"] !== "off");
   const modal = useRef<HTMLDialogElement>(null);
+  const mixer = useRef<HTMLDialogElement>(null);
+  const [mix, adjust] = useState(getMix);
+  const [picker, pick] = useState(false);
+  const lastMiss = useRef(0);
+  const lastCue = useRef(0);
+  const lastRoll = useRef(0);
+  const near = useRef(0);
   const total = l.called.length;
   const muted = !sound || !voice;
   // The ball and ticket wait for the caller to reach the number.
@@ -248,6 +258,11 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
   const called = revealed ? l.called : l.called.slice(0, -1);
   const checking = l.checking && (revealed || !l.assist);
   const latest = called.at(-1);
+  const waiting = revealed ? l.near : near.current;
+  const hot = !!waiting && !checking;
+  useEffect(() => {
+    if (revealed) near.current = l.near;
+  }, [revealed, l.near]);
   const remaining = Math.max(0, s.deadline - time - (offset ?? 0));
   const seconds = Math.ceil(remaining / 1000);
   useEffect(() => {
@@ -264,8 +279,56 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
     };
   }, []);
   useEffect(() => {
-    caller.current?.volume(!muted, !l.paused);
-  }, [muted, l.paused]);
+    caller.current?.volume(!muted, !l.paused, mix, hot);
+  }, [muted, l.paused, mix, hot]);
+  useEffect(() => {
+    if (!picker) return;
+    const handle = setTimeout(() => pick(false), 4000);
+    return () => clearTimeout(handle);
+  }, [picker]);
+  useEffect(() => {
+    if (
+      !l.miss ||
+      l.miss.at === lastMiss.current ||
+      serverTime - l.miss.at > 3000
+    )
+      return;
+    lastMiss.current = l.miss.at;
+    if (!muted) caller.current?.effect("miss");
+  }, [l.miss?.at]);
+  useEffect(() => {
+    if (muted || l.paused || checking) return;
+    const ends = callEndsAt(l);
+    const untilNumber = total
+      ? l.at + timeline(l).heard * 1000 - serverTime
+      : 0;
+    if (
+      hot &&
+      !revealed &&
+      untilNumber > 0 &&
+      untilNumber < 850 &&
+      lastRoll.current !== l.at
+    ) {
+      lastRoll.current = l.at;
+      caller.current?.effect("roll");
+    }
+    if (l.mode !== "ho" || serverTime < ends || !total) return;
+    const available = s.deadline ? s.deadline - serverTime : Infinity;
+    if (
+      l.miss &&
+      serverTime - l.miss.at < 12000 &&
+      lastCue.current < l.miss.at
+    ) {
+      lastCue.current = l.miss.at;
+      void caller.current?.comment(
+        available > 2300 ? "miss" : "oops",
+        available,
+      );
+    } else if (l.cue && lastCue.current < l.at && serverTime - ends < 600) {
+      lastCue.current = l.at;
+      void caller.current?.comment(l.cue, available);
+    }
+  }, [time, muted, l.paused, checking, total]);
   useEffect(() => {
     if (shown >= total) return;
     let live = true;
@@ -355,13 +418,48 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
                 ? "Chạm số " + latest + " trên tờ"
                 : "Không có số " + latest;
   return (
-    <div className={"lottery sheets-" + slip.tickets.length}>
+    <div
+      className={
+        "lottery sheets-" + slip.tickets.length + (hot ? " highStakes" : "")
+      }
+    >
+      <div aria-hidden className="airReactions">
+        {r.data?.reactions
+          ?.filter((v) => serverTime - v.at < 2600)
+          .map((v, i) => (
+            <div
+              className="rise"
+              key={v.id}
+              style={{ left: 12 + ((i * 19) % 76) + "%" }}
+            >
+              {v.emoji}
+              <small>{v.name}</small>
+            </div>
+          ))}
+      </div>
+      {missed && !checking && (
+        <div className="falseCall" key={l.miss!.at} role="status">
+          <b>
+            {
+              avatars[
+                s.players.find((p) => p.name === l.miss!.name)?.avatar ?? 0
+              ]
+            }
+          </b>
+          <div>
+            <strong>{l.miss!.name} kinh hụt!</strong>
+            <small>Khoan, chưa tới mà!</small>
+          </div>
+          <span>×</span>
+        </div>
+      )}
       <section className="drawPanel">
         <div className="line">
           <span>
             <UsersRound size={17} /> {s.players.length} người · Hũ {l.pot} xu
           </span>
           <button
+            aria-label={muted ? "Bật tiếng" : "Có tiếng"}
             className="readOut"
             disabled={!sound}
             aria-pressed={!muted}
@@ -370,10 +468,16 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
               toggle(!voice);
             }}
           >
-            <AudioLines /> {muted ? "Bật tiếng" : "Có tiếng"}
+            <AudioLines />
+            <span>{muted ? "Bật tiếng" : "Có tiếng"}</span>
           </button>
         </div>
         <div className="machine">
+          {hot && (
+            <div className="onDeck" role="status">
+              🔥 {waiting} người chờ
+            </div>
+          )}
           <Cage moving={!l.paused && !checking} draw={total} />
           <div className="lotoball" key={latest ?? 0} aria-live="polite">
             {latest ?? "?"}
@@ -454,6 +558,36 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
           ))}
         </div>
         <div className="ticketActions">
+          <div className="funTools">
+            <button
+              aria-label="Âm lượng"
+              onClick={() => mixer.current?.showModal()}
+            >
+              <SlidersHorizontal />
+            </button>
+            <button
+              aria-label="Thả cảm xúc"
+              aria-expanded={picker}
+              onClick={() => pick(!picker)}
+            >
+              <SmilePlus />
+            </button>
+            {picker && (
+              <div className="emojiTray">
+                {reactions.map((emoji) => (
+                  <button
+                    key={emoji}
+                    onClick={() => {
+                      r.send("react", undefined, { emoji });
+                      pick(false);
+                    }}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <small role="status">{tip}</small>
           <button
             className="primary"
@@ -464,6 +598,41 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
           </button>
         </div>
       </section>
+      <dialog ref={mixer} className="soundMix">
+        <section>
+          <h3>Âm lượng</h3>
+          <button
+            className="icon close"
+            aria-label="Đóng"
+            onClick={() => mixer.current?.close()}
+          >
+            <X />
+          </button>
+          {muted && <p>Âm thanh đang tắt.</p>}
+          {(["music", "voice", "effects"] as (keyof Mix)[]).map((k) => (
+            <label key={k}>
+              <span>
+                {
+                  { music: "Nhạc nền", voice: "Giọng MC", effects: "Hiệu ứng" }[
+                    k
+                  ]
+                }{" "}
+                <output>{mix[k]}%</output>
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={mix[k]}
+                onChange={(e) => {
+                  adjust({ ...mix, [k]: Number(e.target.value) });
+                  localStorage.setItem("loto." + k, e.target.value);
+                }}
+              />
+            </label>
+          ))}
+        </section>
+      </dialog>
       <dialog ref={modal} className="numbers" onCancel={() => open(false)}>
         <section>
           <div className="line">
@@ -498,11 +667,79 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
     </div>
   );
 }
-export function LotoResults({ room: r }: { room: Room }) {
+export function PlayAgain({ room: r }: { room: Room }) {
+  const s = r.data!.state,
+    me = s.players.find((p) => p.id === r.id)!;
+  const host = me.id === s.host;
+  const ready = s.players.filter(
+    (p) => !p.away && (p.id === s.host || p.ready),
+  ).length;
+  const cost = Math.min(me.sheets, Math.max(0, me.coins - lowest));
+  return (
+    <div className="replay">
+      <small>
+        Ván mới · {Math.max(1, cost)} tờ · {cost} xu · {ready}/
+        {s.players.length} sẵn sàng
+      </small>
+      <div>
+        {host && <button onClick={() => r.send("reset")}>Về phòng chờ</button>}
+        <button
+          className="primary"
+          disabled={host && !canStart(s)}
+          onClick={() =>
+            r.send("again", undefined, host ? {} : { ready: !me.ready })
+          }
+        >
+          {host
+            ? "Chơi tiếp"
+            : me.ready
+              ? "Hủy sẵn sàng"
+              : "Sẵn sàng chơi tiếp"}
+        </button>
+      </div>
+    </div>
+  );
+}
+export function LotoResults({
+  room: r,
+  sound,
+}: {
+  room: Room;
+  sound: boolean;
+}) {
   const s = r.data!.state,
     l = s.loto!;
+  const winnerCount = l.winners.length;
+  useEffect(() => {
+    if (
+      !winnerCount ||
+      !sound ||
+      localStorage["gamehub.voice"] === "off" ||
+      !window.AudioContext
+    )
+      return;
+    const c = createCaller("doc");
+    c.volume(true, false, getMix());
+    c.effect("win");
+    if (l.mode === "ho") void c.comment(winnerCount > 1 ? "tie" : "win");
+    return () => c.close();
+  }, [sound]);
   return (
     <article className="scores">
+      {!!winnerCount && (
+        <div className="fireworks" aria-hidden>
+          {Array.from({ length: 6 }, (_, i) => (
+            <div
+              key={i}
+              style={{
+                left: 10 + i * 16 + "%",
+                top: 12 + ((i * 31) % 55) + "%",
+                animationDelay: i * 0.21 + "s",
+              }}
+            />
+          ))}
+        </div>
+      )}
       <h3>
         {l.winners.length
           ? l.winners.length + " người thắng"

@@ -6,15 +6,70 @@ const loop = { from: beat * 4, to: beat * 68 };
 const url = (name: string) =>
   import.meta.env.BASE_URL + "loto/" + name + ".mp3?v=2";
 
+export const defaultMix = { music: 75, voice: 100, effects: 70 };
+export type Mix = typeof defaultMix;
+export function getMix(): Mix {
+  const mix = { ...defaultMix };
+  for (const k of Object.keys(mix) as (keyof Mix)[]) {
+    const n = localStorage.getItem("loto." + k);
+    if (n !== null && Number(n) >= 0 && Number(n) <= 100) mix[k] = Number(n);
+  }
+  return mix;
+}
 export function createCaller(mode: Loto["mode"]) {
   const ctx = new AudioContext();
   const music = ctx.createGain(),
     lead = ctx.createGain(),
+    effects = ctx.createGain(),
     voice = ctx.createGain();
   music.gain.value = 0;
   lead.connect(music);
   music.connect(ctx.destination);
   voice.connect(ctx.destination);
+  effects.connect(ctx.destination);
+  let talking: AudioBufferSourceNode | null = null;
+  let pending = 0;
+  function stopComment() {
+    pending++;
+    talking?.stop();
+    talking = null;
+  }
+  // Short, non-musical stage effects through an independent volume bus.
+  function effect(kind: "miss" | "win" | "roll") {
+    if (ctx.state !== "running") return;
+    const roll = kind === "roll";
+    const count = roll ? 9 : kind === "win" ? 6 : 2;
+    for (let i = 0; i < count; i++) {
+      const start =
+        ctx.currentTime + i * (roll ? 0.066 : kind === "win" ? 0.082 : 0.27);
+      const gain = ctx.createGain();
+      gain.connect(effects);
+      const osc = ctx.createOscillator();
+      osc.type = kind === "miss" ? "triangle" : "sine";
+      const freq = roll
+        ? 170
+        : kind === "win"
+          ? 850 + Math.random() * 1350
+          : 350 - i * 110;
+      osc.frequency.setValueAtTime(freq, start);
+      osc.frequency.exponentialRampToValueAtTime(
+        roll ? 65 : kind === "win" ? freq * 1.6 : freq * 0.46,
+        start + (roll ? 0.06 : 0.24),
+      );
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(
+        roll ? 0.028 + i * 0.013 : kind === "win" ? 0.075 : 0.18,
+        start + 0.005,
+      );
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        start + (roll ? 0.075 : 0.31),
+      );
+      osc.connect(gain);
+      osc.start(start);
+      osc.stop(start + 0.33);
+    }
+  }
   let current: AudioBufferSourceNode[] = [];
   let started = 0;
   const cache = new Map<string, Promise<AudioBuffer>>();
@@ -53,6 +108,8 @@ export function createCaller(mode: Loto["mode"]) {
         });
       })
       .catch(() => {});
+    for (const key of ["close", "crowd", "long", "oops", "miss"])
+      void opener("mc-" + key).catch(() => {});
     openers.forEach((_, i) => void opener("o" + i).catch(() => {}));
   }
   // Plays clips back to back. Each pair holds a clip and its start in seconds.
@@ -78,19 +135,46 @@ export function createCaller(mode: Loto["mode"]) {
     lead.gain.setTargetAtTime(1, at + length, 0.12);
   }
   function hush() {
+    stopComment();
     for (const src of current) src.stop();
     current = [];
     lead.gain.cancelScheduledValues(0);
     lead.gain.setTargetAtTime(1, ctx.currentTime, 0.12);
   }
   return {
-    volume(on: boolean, playing: boolean) {
+    effect,
+    async comment(kind: string, available = Infinity) {
+      const id = ++pending,
+        now = performance.now();
+      const clip = await opener("mc-" + kind).catch(() => null);
+      if (
+        !clip ||
+        pending !== id ||
+        ctx.state !== "running" ||
+        performance.now() - now + clip.duration * 1000 > available
+      )
+        return;
+      talking?.stop();
+      talking = new AudioBufferSourceNode(ctx, { buffer: clip });
+      talking.connect(voice);
+      talking.start();
+    },
+    volume(on: boolean, playing: boolean, mix: Mix, hot = false) {
       music.gain.setTargetAtTime(
-        on && playing ? 0.55 : 0,
+        on && playing ? (mix.music / 100) * (hot ? 0.88 : 0.73) : 0,
         ctx.currentTime,
         0.1,
       );
-      voice.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.02);
+      voice.gain.setTargetAtTime(
+        on ? mix.voice / 100 : 0,
+        ctx.currentTime,
+        0.02,
+      );
+      effects.gain.setTargetAtTime(
+        on ? mix.effects / 100 : 0,
+        ctx.currentTime,
+        0.02,
+      );
     },
     hush,
     async intro() {
