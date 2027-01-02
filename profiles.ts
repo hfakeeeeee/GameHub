@@ -114,7 +114,7 @@ export async function settle(url: string, batch: Settlement) {
   const [, balances] = await sql.transaction([
     sql`WITH posted AS (
  INSERT INTO public.gh_results(match_id,guest_hash,game,place,delta,earned,played_at)
- SELECT ${batch.match}::uuid,guest_hash,${batch.game ?? "tien-len"},place,delta,earned,${batch.at}::timestamptz
+ SELECT ${batch.match}::uuid,guest_hash,${batch.game ?? "tien-len"},LEAST(place,4),delta,earned,${batch.at}::timestamptz
  FROM jsonb_to_recordset(${JSON.stringify(batch.rows)}::jsonb)
  AS r(guest_hash text,place smallint,delta integer,earned integer)
  ORDER BY guest_hash

@@ -166,5 +166,6 @@ await Promise.all([
   })(),
   whole(2),
   whole(4),
+  whole(6),
 ]);
 process.exit(0);
