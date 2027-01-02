@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { player, pay, reward } from "./shared.ts";
+import { player, pay, reward, welcomeCoins as gift } from "./shared.ts";
 import { newGame, flip } from "./solo.ts";
 import { guestHash, loadProfile, settle, bonus } from "./profiles.ts";
 const url = process.env.DATABASE_URL;
@@ -55,8 +55,8 @@ const key = () => randomBytes(32).toString("hex");
     at: new Date().toISOString(),
     rows: [{ guest_hash: hash, place: 4, delta: earned, earned }],
   });
-  assert.equal((await settle(url, lose(-5)))[0].coins, 7);
-  assert.equal((await settle(url, lose(-40)))[0].coins, -10);
+  assert.equal((await settle(url, lose(-5)))[0].coins, gift + 7);
+  assert.equal((await settle(url, lose(-gift - 40)))[0].coins, -10);
 }
 // A whole game through the Worker.
 const guest = key();
@@ -73,9 +73,15 @@ const ask = async (action, extra = {}) =>
       }),
     })
   ).json();
-assert.equal((await ask("wallet")).wallet.coins, 0);
-assert.equal((await ask("checkin")).wallet.coins, 2);
-assert.equal((await ask("checkin")).wallet.coins, 2);
+const standing = async () =>
+  (await ask("ranking", { board: "all" })).ranking.find((r) => r.mine);
+// The gift comes once, and opening the page alone does not enter the ranking.
+assert.equal((await ask("wallet")).wallet.coins, gift);
+assert.equal((await ask("wallet")).wallet.coins, gift);
+assert.equal(await standing(), undefined);
+assert.equal((await ask("checkin")).wallet.coins, gift + 2);
+assert.equal((await ask("checkin")).wallet.coins, gift + 2);
+assert.equal((await standing()).coins, gift + 2);
 for (let round = 1; round <= 4; round++) {
   const start = await ask("start");
   assert.deepEqual(Object.keys(start), ["game"]);
@@ -119,7 +125,7 @@ for (let round = 1; round <= 4; round++) {
   assert.equal(end.wallet.added, round < 4 ? 3 : 1);
   assert((await ask("flip", { game, card: 0 })).error);
 }
-assert.equal((await ask("wallet")).wallet.coins, 12);
+assert.equal((await ask("wallet")).wallet.coins, gift + 12);
 const bad = await fetch("http://127.0.0.1:8787/solo", {
   method: "POST",
   headers: { Origin: "https://example.com" },

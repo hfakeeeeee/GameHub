@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 
-import type { Board, Standing } from "./shared.ts";
+import { welcomeCoins, type Board, type Standing } from "./shared.ts";
 export async function ranking(url: string, hash: string, board: Board) {
   const sql = neon(url, {
     fetchOptions: { signal: AbortSignal.timeout(7000) },
@@ -10,7 +10,7 @@ export async function ranking(url: string, hash: string, board: Board) {
     board === "all"
       ? sql`
  SELECT guest_hash, coins FROM public.gh_players p
- WHERE games > 0 OR coins <> 0 OR EXISTS(SELECT 1 FROM public.gh_bonus b WHERE b.guest_hash=p.guest_hash)`
+ WHERE games > 0 OR coins NOT IN (0, ${welcomeCoins}) OR EXISTS(SELECT 1 FROM public.gh_bonus b WHERE b.guest_hash=p.guest_hash)`
       : board === "memory"
         ? sql`
  SELECT guest_hash, SUM(coins)::int AS coins FROM public.gh_bonus WHERE source='memory' GROUP BY guest_hash`

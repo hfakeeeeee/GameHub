@@ -16,6 +16,10 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 - Sau khi mất kết nối, tải lại cùng tab để lấy lại ghế trong 90 giây. Khi người chơi rời hẳn hoặc hết hạn giữ ghế trong ván Tiến lên, máy tiếp quản ghế đó. Quyền chủ phòng chuyển cho người thật còn lại, ưu tiên người đang kết nối. Phòng được dọn khi không còn người thật.
 - Cờ cá ngựa và Cờ tỉ phú mới có thẻ giới thiệu.
 
+## Ví xu
+
+Hồ sơ khách mới được tặng 50 xu một lần khi mở trang. Kiếm thêm bằng Điểm danh và Lật hình Tết. Ví dùng chung cho mọi trò và gắn với trình duyệt, nên xóa dữ liệu trang sẽ tạo hồ sơ mới. Người chỉ mở trang mà chưa chơi không lên bảng xếp hạng.
+
 ## Blackjack
 
 Chủ phòng chọn luật lúc tạo phòng. Xì Dách Việt Nam là mặc định. Cả hai chế độ dùng chung ví xu GameHub, thắng thua cộng trừ thẳng vào ví và lên bảng xếp hạng Blackjack. Trò này cần hồ sơ Neon và trang mở bằng HTTPS hoặc localhost.

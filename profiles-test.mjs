@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { setTimeout as wait } from "node:timers/promises";
 import WebSocket from "ws";
 import { guestHash, loadProfile, settle, equip } from "./profiles.ts";
+import { welcomeCoins as gift } from "./shared.ts";
 const url = process.env.DATABASE_URL;
 assert(url, "Run against the development branch with --env-file=.dev.vars");
 const key = () => randomBytes(32).toString("hex");
@@ -16,11 +17,11 @@ const batch = {
 };
 await Promise.all([settle(url, batch), settle(url, batch)]);
 const row = await loadProfile(url, hash, "QA-atomic", 0);
-assert.equal(row.coins, 5);
+assert.equal(row.coins, gift + 5);
 assert.equal(row.games, 1);
 await Promise.all([equip(url, hash, 1, 2), equip(url, hash, 1, 2)]);
-assert.equal((await loadProfile(url, hash, "QA-atomic", 0)).coins, 3);
-assert.equal(await equip(url, hash, 2, 5), undefined);
+assert.equal((await loadProfile(url, hash, "QA-atomic", 0)).coins, gift + 3);
+assert.equal(await equip(url, hash, 2, gift + 50), undefined);
 console.log("Replay and concurrent unlock OK");
 async function until(fn) {
   for (let i = 0; i < 800; i++) {
@@ -81,7 +82,7 @@ const winner = a.state.winner === a.id ? a : b,
 assert.equal(winner.profile.games, 1);
 assert.equal(winner.profile.wins, 1);
 const coins = me().coins;
-assert.equal(coins, me().delta);
+assert.equal(coins, gift + me().delta);
 await act(winner, "frame", { index: 1 });
 assert.equal(me().coins, coins - 2);
 a.send("leave");
@@ -93,6 +94,6 @@ assert.equal(fresh.state.players[0].frame, 1);
 fresh.send("leave");
 const other = await open(code(), "create", key(), "QA-Renamed");
 assert.equal(other.profile.games, 0);
-assert.equal(other.state.players[0].coins, 0);
+assert.equal(other.state.players[0].coins, gift);
 other.send("leave");
 console.log("Neon room persistence, renamed guest and namesake isolation OK");

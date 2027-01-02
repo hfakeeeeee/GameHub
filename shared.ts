@@ -45,6 +45,8 @@ export function pay(p: Player, coins: number) {
 // Daily coins on the home page.
 export const pairs = 8;
 export const checkinCoins = 2;
+// Given once, when a guest profile is created.
+export const welcomeCoins = 50;
 export const dailyCap = 10;
 // Finish within these seconds to earn 3, 2 or 1 coins.
 export const goals = [30, 45, 60];

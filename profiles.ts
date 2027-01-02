@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { welcomeCoins } from "./shared.ts";
 
 export type Reward = {
   guest_hash: string;
@@ -52,7 +53,7 @@ export async function loadProfile(
 ) {
   const sql = db(url);
   const [row] = await sql`
- INSERT INTO public.gh_players (guest_hash,nickname,avatar) VALUES (${hash},${name},${avatar})
+ INSERT INTO public.gh_players (guest_hash,nickname,avatar,coins) VALUES (${hash},${name},${avatar},${welcomeCoins})
  ON CONFLICT(guest_hash) DO UPDATE SET nickname=excluded.nickname, avatar=excluded.avatar, updated_at=now()
  RETURNING coins,owned,frame,games,wins,points`;
   return row as Profile;
