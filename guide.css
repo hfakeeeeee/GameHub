@@ -297,6 +297,15 @@ dialog .gAbout .primary {
   flex: none;
   width: 92px;
 }
+.gPair {
+  display: grid;
+  gap: 6px;
+  flex: none;
+}
+.gCol .gTag {
+  padding-inline: 8px;
+  white-space: nowrap;
+}
 .gStage .hsDie {
   width: clamp(40px, 22cqh, 76px);
 }
@@ -608,5 +617,12 @@ dialog .gAbout .primary {
   }
   .gHow .gTabs button {
     min-height: 30px;
+  }
+}
+@media (max-width: 400px) {
+  .gPause {
+    top: -8px;
+    width: 32px;
+    min-height: 32px;
   }
 }

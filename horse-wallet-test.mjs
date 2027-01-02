@@ -16,8 +16,8 @@ async function table(n) {
   ).join("");
   const list = [];
   for (let i = 0; i < n; i++) {
-    const ws = new WebSocket("ws://127.0.0.1:8787/rooms/" + room),
-      c = { g: await guest(20) };
+    const c = { g: await guest(20) },
+      ws = new WebSocket("ws://127.0.0.1:8787/rooms/" + room);
     c.send = (action, data = {}) => {
       c.error = null;
       ws.send(JSON.stringify({ action, version: c.state?.version, ...data }));
@@ -27,9 +27,11 @@ async function table(n) {
       Object.assign(c, JSON.parse(raw));
       const { horse: h, active, version } = c.state ?? {};
       if (!h || active !== c.id || c.sent === version) return;
+      assert(!c.error, c.error);
       c.sent = version;
       if (h.stage === "roll") c.send("roll");
-      if (h.stage === "pick") c.send("move", { piece: h.moves[0].piece });
+      if (h.stage === "pick")
+        c.send("move", { piece: h.moves[0].piece, use: h.moves[0].use });
     });
     await once(ws, "open");
     c.send(i ? "join" : "create", {

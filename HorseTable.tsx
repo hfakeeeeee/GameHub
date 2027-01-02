@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Clock3, Dices } from "lucide-react";
 import { avatars } from "./shared";
-import { arrived, lap, stake, stepTime } from "./horse";
+import { arrived, lap, lucky, stake, stepTime } from "./horse";
 import { Die, Head, HorseBoard } from "./HorseBoard";
 import type { Room } from "./connection";
 import "./blackjack.css";
@@ -83,12 +83,19 @@ export function HorseRace({
   }, [mine, h.stage]);
   const busy = walking || rolling;
   const seconds = Math.max(0, Math.ceil((s.deadline - now - offset) / 1000));
-  const picks = mine && h.stage === "pick" && !rolling ? h.moves : [];
-  const pick = (piece: number) => act("move", { piece });
+  const open = mine && h.stage === "pick" && !busy ? h.moves : [];
+  // First how far to go (a pair may count as one die), then which horse.
+  const ways = ([2, 1] as const).filter((u) => open.some((m) => m.use === u));
+  const [wanted, want] = useState<1 | 2>(2);
+  useEffect(() => want(2), [h.rolls]);
+  const use = ways.includes(wanted) ? wanted : ways[0];
+  const picks = open.filter((m) => m.use === use);
+  const pick = (piece: number) => act("move", { piece, use });
+  const both = h.dice.join(" + ");
   // What a move does, so the choice does not depend on reading the board.
   const effect = (m: { piece: number; to: number }) => {
     if (h.pieces[r.id][m.piece] < 0) return "Ra quân";
-    if (m.to >= lap) return "Lên chuồng " + (m.to - lap + 1);
+    if (m.to >= lap) return "Lên ô " + (m.to - lap + 1);
     const where = (m.to + h.color[r.id] * 14) % lap;
     const hit = s.players.find(
       (p) =>
@@ -97,7 +104,9 @@ export function HorseRace({
           (v) => v >= 0 && v < lap && (v + h.color[p.id] * 14) % lap === where,
         ),
     );
-    return hit ? "Đá " + hit.name : "Đi " + h.die + " ô";
+    return hit
+      ? "Đá " + hit.name
+      : "Đi " + (m.to - h.pieces[r.id][m.piece]) + " ô";
   };
   const m = h.move;
   const status = rolling
@@ -109,14 +118,14 @@ export function HorseRace({
           ? name(m.id) + " ra quân"
           : name(m.id) + " đi " + (m.to - m.from) + " ô"
       : h.stage === "pass"
-        ? "Ra " + h.die + " · Không có nước đi"
+        ? "Ra " + both + " · Không có nước đi"
         : h.stage === "one"
-          ? "Ra " + h.die
+          ? "Ra " + both
           : mine
             ? h.stage === "pick"
-              ? "Ra " + h.die + " · Chọn ngựa để đi"
-              : h.die === 6 && m?.id === r.id
-                ? "Được 6 · Tung thêm lượt"
+              ? "Ra " + both + " · Chọn ngựa"
+              : lucky(h.dice) && m?.id === r.id
+                ? "Được " + both + " · Tung thêm"
                 : "Lượt của bạn"
             : "Lượt của " + active?.name;
   const size = h.pieces[r.id].length;
@@ -128,7 +137,7 @@ export function HorseRace({
           pieces={shown}
           turn={(7 - h.color[r.id]) % 4}
           active={s.active}
-          picks={walking ? [] : picks}
+          picks={picks}
           onPick={pick}
         />
       </div>
@@ -158,13 +167,35 @@ export function HorseRace({
           ))}
         </div>
         <div className="hsTurn">
-          <Die n={h.die} rolling={rolling} />
+          <div className="hsDice">
+            {h.dice.map((n, i) => (
+              <Die key={i} n={n} rolling={rolling} />
+            ))}
+          </div>
           <div>
             <strong role="status">{status}</strong>
+            {ways.length > 1 && (
+              <div className="hsWays" role="group" aria-label="Số ô muốn đi">
+                {ways.map((u) => (
+                  <button
+                    key={u}
+                    aria-pressed={u === use}
+                    aria-label={
+                      u === 2
+                        ? `Dùng cả hai viên, ${both}`
+                        : `Chỉ tính một viên ${h.dice[0]}`
+                    }
+                    onClick={() => want(u)}
+                  >
+                    {u === 2 ? h.dice.join("+") : "Chỉ " + h.dice[0]}
+                  </button>
+                ))}
+              </div>
+            )}
             <small>
               {mine && (h.stage === "roll" || h.stage === "pick") && !busy ? (
                 <span className={seconds <= 5 ? "negative" : ""}>
-                  <Clock3 size={14} /> {seconds}s, hết giờ máy đi giúp
+                  <Clock3 size={14} /> {seconds}s, hết giờ máy đi
                 </span>
               ) : h.coins ? (
                 "Nhất nhận xu của cả bàn"
@@ -175,7 +206,7 @@ export function HorseRace({
           </div>
         </div>
         <div className="hsActions">
-          {picks.length && !busy ? (
+          {picks.length ? (
             picks.map((m) => (
               <button
                 key={m.piece}
@@ -212,7 +243,7 @@ export function HorseSettings({ room: r }: { room: Room }) {
           r.send("horses", undefined, { count: +e.target.value })
         }
       >
-        <option value={2}>2 ngựa, 10–15 phút</option>
+        <option value={2}>2 ngựa, 10–20 phút</option>
         <option value={4}>4 ngựa, 30–60 phút</option>
       </select>
     </label>

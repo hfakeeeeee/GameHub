@@ -59,8 +59,8 @@ Texas Hold’em No Limit cho 2–9 người thật, cược bằng ví xu GameHu
 
 2–4 người, thêm được máy. Chủ phòng chọn 2 ngựa (mặc định) hoặc 4 ngựa mỗi người.
 
-- Tung 1 hoặc 6 để ra quân. Ra 6 được tung thêm. Không nhảy qua ngựa nào đang chắn đường. Dừng đúng ô có ngựa đối thủ thì đá con đó về chuồng xuất phát.
-- Đi hết 56 ô thì vào đường lên chuồng 6 ô, phải tung vừa đủ số. Ai đưa cả đội vào các ô trong cùng trước thì thắng, những người còn lại xếp hạng theo quãng đường đã đi.
+- Tung hai xúc xắc. Được đôi hoặc cặp 1-6 thì ra quân và tung thêm. Mỗi lượt một ngựa đi tổng hai viên. Ra đôi được chọn đi cả tổng hoặc chỉ một viên. Không nhảy qua ngựa nào đang chắn đường. Dừng đúng ô có ngựa đối thủ thì đá con đó về chuồng xuất phát.
+- Đi hết vòng phải dừng đúng cửa chuồng. Từ cửa, số điểm bao nhiêu thì lên ô đó trong 6 ô. Trong chuồng, mỗi lần ra đôi leo thêm 1 ô. Ai đưa cả đội vào các ô trong cùng trước thì thắng, những người còn lại xếp hạng theo quãng đường đã đi.
 - Hạng nhì, ba, tư trả người thắng 2, 4, 6 xu. Bàn có máy từ đầu thì không tính xu và không lên bảng xếp hạng. Rời giữa ván thì máy đi thay và người rời trả như hạng bét.
 - Mỗi lượt có 15 giây, hết giờ máy tung và đi giúp. Xúc xắc do máy chủ tung.
 - Chạy `npm run test:horse` để kiểm tra luật. `npm run test:horse:ui` cần Worker và Vite local, `npm run test:horse:wallet` cần thêm nhánh Neon development và chạy khoảng 3 phút.

@@ -173,6 +173,10 @@ export class Room {
     ctx.blockConcurrencyWhile(async () => {
       this.data = (await ctx.storage.get<Data>("room")) ?? initial();
       if (!this.data.state.rules) this.data = initial();
+      // Races saved before the second die start the current turn again.
+      const race = this.data.state.horse;
+      if (race && !race.dice)
+        Object.assign(race, { dice: [0, 0], stage: "roll", moves: [] });
       this.data.accounts ??= {};
       this.data.slips ??= {};
       this.data.recorded ??= this.s.round;
@@ -1100,7 +1104,8 @@ export class Room {
     } else if (s.horse && m.action === "roll") {
       if (!rollHorse(s, id)) return fail("Chưa đến lượt tung xúc xắc.");
     } else if (s.horse && m.action === "move") {
-      if (!moveHorse(s, id, m.piece)) return fail("Ngựa này chưa đi được.");
+      if (!moveHorse(s, id, m.piece, m.use))
+        return fail("Ngựa này chưa đi được.");
     } else if (m.action === "play" && s.game === "cards") {
       if (!play(s, this.data.hands, p.id, m.cards))
         return fail("Nước bài không hợp lệ");

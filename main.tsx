@@ -52,8 +52,8 @@ const games: Info[] = [
   {
     title: "Cờ cá ngựa",
     people: "2–4",
-    about: "Tung xúc xắc, đá ngựa đối thủ và đưa cả đội về chuồng.",
-    time: "10–15 phút với 2 ngựa",
+    about: "Tung hai xúc xắc, đá ngựa đối thủ và đưa cả đội về chuồng.",
+    time: "10–20 phút với 2 ngựa",
     coins: "Về sau trả 2 đến 6 xu",
     game: "horse",
   },

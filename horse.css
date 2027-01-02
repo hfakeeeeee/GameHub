@@ -166,13 +166,14 @@
   align-items: center;
   gap: 14px;
   margin-top: auto;
-  min-height: 84px;
+  min-height: 110px;
 }
-.hsTurn > div {
+.hsTurn > div:last-child {
+  flex: 1;
   min-width: 0;
 }
 .hsTurn strong {
-  font-size: 18px;
+  font-size: 17px;
 }
 .hsTurn small {
   display: block;
@@ -181,9 +182,31 @@
 .hsTurn small svg {
   vertical-align: -2px;
 }
-.hsDie {
-  width: 72px;
+.hsDice {
+  display: flex;
   flex: none;
+  gap: 6px;
+}
+.hsDie {
+  width: 58px;
+  flex: none;
+}
+.hsWays {
+  display: flex;
+  gap: 5px;
+  margin: 5px 0;
+}
+.hsWays button {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 2px 4px;
+  font-size: 16px;
+  border: 2px solid transparent;
+}
+.hsWays button[aria-pressed="true"] {
+  border-color: var(--yellow);
+  color: var(--yellow);
 }
 .hsDie rect {
   fill: #fffdf7;
@@ -276,8 +299,11 @@
     width: 22px;
   }
   .hsTurn {
-    min-height: 48px;
+    min-height: 86px;
     gap: 10px;
+  }
+  .hsWays {
+    margin: 2px 0;
   }
   .hsDie {
     width: 44px;
@@ -316,13 +342,19 @@
     gap: 5px;
   }
   .hsPlayer {
-    padding: 2px 9px;
+    padding: 0 9px;
   }
   .hsTurn {
-    min-height: 54px;
+    min-height: 82px;
+  }
+  .hsWays {
+    margin: 2px 0;
+  }
+  .hsWays button {
+    min-height: 36px;
   }
   .hsDie {
-    width: 52px;
+    width: 50px;
   }
   .hsActions {
     min-height: 96px;
@@ -330,6 +362,11 @@
   }
   .hsActions button {
     min-height: 44px;
+  }
+  .hsActions button:has(small) {
+    flex-direction: row;
+    gap: 6px;
+    white-space: nowrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

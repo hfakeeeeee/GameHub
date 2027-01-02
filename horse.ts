@@ -17,15 +17,16 @@ export type Move = {
   to: number;
   kicked?: { id: string; piece: number; from: number };
 };
+// How many dice a move counts.
+export type Choice = { piece: number; to: number; use: 1 | 2 };
 export type Horse = {
   color: Record<string, number>;
   pieces: Record<string, number[]>;
   // "one" has a single legal move, played without waiting for a choice.
   stage: "roll" | "pick" | "one" | "pass";
-  die: number;
+  dice: number[];
   rolls: number;
-  // Horses that may move with this die, and where they would land.
-  moves: { piece: number; to: number }[];
+  moves: Choice[];
   move?: Move;
   // Rounds with computer players do not change any wallet.
   coins: boolean;
@@ -49,19 +50,40 @@ function occupant(h: Horse, id: string, at: number) {
     if (piece >= 0) return { id: o, piece };
   }
 }
-// Horses never jump over another one. An exact landing kicks an opponent.
-export function legal(h: Horse, id: string, die: number) {
-  const moves: Horse["moves"] = [];
-  h.pieces[id].forEach((from, piece) => {
-    if (from < 0) {
-      if ((die === 1 || die === 6) && occupant(h, id, 0)?.id !== id)
-        if (!moves.some((m) => m.to === 0)) moves.push({ piece, to: 0 });
+// A pair, or a 1 with a 6, brings a horse out and gives another roll.
+export const lucky = ([a, b]: number[]) =>
+  a === b || (a + b === 7 && Math.abs(a - b) === 5);
+// The last track cell, where a horse has to stop before its home.
+export const door = lap - 1;
+// Where a horse on the board lands. Horses never jump over another one, and an
+// exact landing kicks an opponent.
+function landing(h: Horse, id: string, piece: number, steps: number) {
+  const from = h.pieces[id][piece],
+    to = from + steps;
+  if (from < 0 || to > (from < door ? door : last)) return;
+  for (let at = from + 1; at < to; at++) if (occupant(h, id, at)) return;
+  if (occupant(h, id, to)?.id !== id) return to;
+}
+// One horse takes both dice. A pair may also count as a single die. Inside the
+// home any pair climbs one cell, and nothing else moves the horse.
+export function legal(h: Horse, id: string, dice: number[]) {
+  const moves: Choice[] = [],
+    mine = h.pieces[id],
+    pair = dice[0] === dice[1];
+  const stable = mine.indexOf(-1);
+  if (lucky(dice) && stable >= 0 && occupant(h, id, 0)?.id !== id)
+    moves.push({ piece: stable, to: 0, use: 2 });
+  const add = (piece: number, steps: number, use: 1 | 2) => {
+    const to = landing(h, id, piece, steps);
+    if (to !== undefined) moves.push({ piece, to, use });
+  };
+  mine.forEach((at, piece) => {
+    if (at > door) {
+      if (pair) add(piece, 1, 2);
       return;
     }
-    const to = from + die;
-    if (to > last) return;
-    for (let at = from + 1; at < to; at++) if (occupant(h, id, at)) return;
-    if (occupant(h, id, to)?.id !== id) moves.push({ piece, to });
+    add(piece, dice[0] + dice[1], 2);
+    if (pair) add(piece, dice[0], 1);
   });
   return moves;
 }
@@ -85,7 +107,7 @@ export function startHorse(s: State, count = s.horses ?? 2) {
       s.players.map((p) => [p.id, Array<number>(count).fill(-1)]),
     ),
     stage: "roll",
-    die: 0,
+    dice: [0, 0],
     rolls: 0,
     moves: [],
     coins: s.players.every((p) => !p.bot),
@@ -100,36 +122,34 @@ export function dice() {
   while (n >= 252);
   return (n % 6) + 1;
 }
-export function rollHorse(s: State, id: string, die = dice()) {
+export function rollHorse(s: State, id: string, roll = [dice(), dice()]) {
   const h = s.horse;
   if (!h || s.phase !== "playing" || s.active !== id || h.stage !== "roll")
     return false;
-  h.die = die;
+  h.dice = roll;
   h.rolls++;
-  h.moves = legal(h, id, die);
+  h.moves = legal(h, id, roll);
   h.stage = !h.moves.length ? "pass" : h.moves.length === 1 ? "one" : "pick";
   // Leave time to see the die stop.
   if (h.stage === "pick") schedule(s, think, 800, 700);
   else s.deadline = Date.now() + (h.stage === "one" ? 950 : 1500);
   return true;
 }
-export function moveHorse(s: State, id: string, piece: unknown) {
+export function moveHorse(s: State, id: string, piece: unknown, use: unknown) {
   const h = s.horse;
   if (!h || s.phase !== "playing" || s.active !== id) return false;
   if (h.stage !== "pick" && h.stage !== "one") return false;
-  const m = h.moves.find((v) => v.piece === piece);
+  const m = h.moves.find((v) => v.piece === piece && v.use === use);
   if (!m) return false;
   const from = h.pieces[id][m.piece],
     hit = occupant(h, id, m.to);
-  h.move = { seq: (h.move?.seq ?? 0) + 1, id, ...m, from };
-  if (hit) {
-    h.move.kicked = { ...hit, from: h.pieces[hit.id][hit.piece] };
-    h.pieces[hit.id][hit.piece] = -1;
-  }
+  h.move = { seq: (h.move?.seq ?? 0) + 1, id, piece: m.piece, from, to: m.to };
+  if (hit) h.move.kicked = { ...hit, from: h.pieces[hit.id][hit.piece] };
+  if (hit) h.pieces[hit.id][hit.piece] = -1;
   h.pieces[id][m.piece] = m.to;
   h.moves = [];
   if (arrived(h.pieces[id]) === h.pieces[id].length) finish(s, id);
-  else next(s, h.die === 6, travel(h.move));
+  else next(s, lucky(h.dice), travel(h.move));
   return true;
 }
 // How long the page needs to walk a horse to its cell.
@@ -156,16 +176,25 @@ function best(s: State) {
       hit = occupant(h, id, to);
     if (hit) return 500 + h.pieces[hit.id][hit.piece];
     if (to >= goal(size) && from < goal(size)) return 400 + to;
+    if (to === door) return 350;
     if (from < 0) return 300;
-    return from >= goal(size) ? from - last : to;
+    if (from >= goal(size)) return from - last;
+    // Entering low means many pairs later, so move another horse if possible.
+    if (from === door) return to - lap;
+    if (from > door) return 200;
+    // One or two cells before the door hardly any roll fits.
+    return door - to < 3 ? 1 : 10 + to;
   };
-  return [...h.moves].sort((a, b) => score(b) - score(a))[0].piece;
+  return [...h.moves].sort((a, b) => score(b) - score(a))[0];
 }
 export function advanceHorse(s: State) {
   const h = s.horse!;
   if (h.stage === "roll") rollHorse(s, s.active);
-  else if (h.stage === "pass") next(s, h.die === 6);
-  else moveHorse(s, s.active, best(s));
+  else if (h.stage === "pass") next(s, lucky(h.dice));
+  else {
+    const { piece, use } = best(s);
+    moveHorse(s, s.active, piece, use);
+  }
 }
 // The seat plays on as a computer. Called again when its turn is running.
 export function hurryHorse(s: State) {

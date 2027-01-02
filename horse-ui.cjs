@@ -74,7 +74,7 @@ const { chromium } = require("playwright");
         .evaluateAll((l) => l.map((e) => e.style.transform).join());
     const before = await where();
     for (
-      const end = Date.now() + 60000;
+      const end = Date.now() + 30000;
       Date.now() < end && !(chosen && rolled > 2);
     ) {
       const choice = p.locator(".hsActions button:has(small)");
@@ -95,6 +95,47 @@ const { chromium } = require("playwright");
     await fits([".hs", ".hsPanel"], "later");
     await p.reload();
     await p.locator(".hs").waitFor();
+    // A set position: a pair, with four horses able to move.
+    const sent = [];
+    await p.routeWebSocket(/\/rooms\//, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        if (m.includes('"move"')) sent.push(JSON.parse(m));
+        else server.send(m);
+      });
+      server.onMessage((raw) => {
+        const m = raw[0] === "{" ? JSON.parse(raw) : {};
+        if (m.state?.horse) {
+          const id = m.state.players[0].id,
+            at = [4, 12, 20, 30];
+          m.state.active = id;
+          m.state.deadline = Date.now() + 15000;
+          Object.assign(m.state.horse, {
+            stage: "pick",
+            dice: [3, 3],
+            moves: [6, 3].flatMap((n, i) =>
+              at.map((v, piece) => ({ piece, to: v + n, use: 2 - i })),
+            ),
+          });
+          delete m.state.horse.used;
+          for (const k in m.state.horse.pieces)
+            m.state.horse.pieces[k] = k === id ? at : [-1, -1, -1, -1];
+          raw = JSON.stringify(m);
+        }
+        ws.send(raw);
+      });
+    });
+    await p.reload();
+    const ways = p.locator(".hsWays button");
+    await ways.nth(1).waitFor();
+    await fits([".hs", ".hsPanel", ".hsTurn", ".hsActions"], "split");
+    await ways.nth(1).click();
+    assert.equal(await ways.nth(1).getAttribute("aria-pressed"), "true");
+    await p.screenshot({ path: "artifacts/hs-one-320.jpg" });
+    await p.getByRole("button", { name: "Ngựa 3 Đi 3 ô" }).click();
+    await p.waitForTimeout(300);
+    assert.equal(sent.length, 1);
+    assert.deepEqual([sent[0].piece, sent[0].use], [2, 1]);
     assert.deepEqual(errors, []);
     console.log("Horse UI OK", rolled, "rolls,", chosen, "choices");
   } finally {

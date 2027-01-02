@@ -752,6 +752,13 @@ const poker: Step[] = [
   },
 ];
 
+const Pair = ({ dice, rolling }: { dice: number[]; rolling?: boolean }) => (
+  <div className="gPair">
+    {dice.map((n, i) => (
+      <Die key={i} n={n} rolling={rolling} />
+    ))}
+  </div>
+);
 const race = { a: 0, b: 1 };
 // The corner of the board around the red gate and home.
 const near = "-2 50 92 46";
@@ -774,49 +781,68 @@ const horse: Step[] = [
     ),
   },
   {
-    title: "Tung 1 hoặc 6 để ra quân",
-    text: "Ngựa nằm trong chuồng xuất phát chỉ ra được khi tung trúng 1 hoặc 6. Ra được 6 thì tung thêm một lượt nữa.",
+    title: "Ra đôi hoặc 1-6 để ra quân",
+    text: "Mỗi lượt tung hai xúc xắc. Ngựa chỉ ra khỏi chuồng khi được đôi (hai viên giống nhau) hoặc cặp 1 và 6. Được đôi hay 1-6 còn được tung thêm.",
     frames: 4,
-    pace: 1300,
+    pace: 1400,
     scene: (f) => (
       <div className="gLine wide">
-        <Die n={[3, 6, 6, 4][f]} key={f} rolling />
+        <div className="gCol">
+          <Pair
+            dice={
+              [
+                [3, 5],
+                [4, 4],
+                [1, 6],
+                [2, 3],
+              ][f]
+            }
+            rolling
+            key={f}
+          />
+          <Tag tone={f ? "good" : "bad"}>
+            {["Chưa ra được", "Ra quân", "Tung thêm", "Đi 5 ô"][f]}
+          </Tag>
+        </div>
         <HorseBoard
-          view="-2 -2 74 74"
+          view="-2 -2 154 92"
           color={race}
-          pieces={{ a: [[-1, 0, 0, 4][f], -1], b: [] }}
+          pieces={{ a: [[-1, 0, 7, 12][f], -1], b: [-1, -1] }}
         />
       </div>
     ),
   },
   {
-    title: "Đi đúng số ô",
-    text: "Tung được mấy thì đi bấy nhiêu ô. Có nhiều ngựa đi được thì bạn chọn một con. Chỉ một nước đi thì máy đi luôn giúp bạn.",
-    frames: 5,
-    pace: 700,
+    title: "Một ngựa đi tổng hai viên",
+    text: "Ra 2 và 3 thì một ngựa đi 5 ô. Riêng khi ra đôi, bạn được chọn đi cả tổng hoặc chỉ một viên: ra 3-3 thì đi 6 hoặc đi 3.",
+    frames: 4,
+    pace: 1500,
     scene: (f) => (
       <div className="gLine wide">
-        <Die n={3} />
+        <div className="gCol">
+          <Pair dice={f < 2 ? [2, 3] : [3, 3]} />
+          <Tag>{["Ra 2-3", "Đi 5", "Đôi: đi 6", "Hoặc đi 3"][f]}</Tag>
+        </div>
         <HorseBoard
           view={near}
           color={race}
-          pieces={{ a: [Math.min(4, 1 + f)], b: [] }}
+          pieces={{ a: [[0, 5, 6, 3][f]], b: [] }}
         />
       </div>
     ),
   },
   {
     title: "Đá ngựa đối thủ",
-    text: "Dừng đúng ô có ngựa của người khác thì đá con đó về lại chuồng xuất phát, nó phải chờ 1 hoặc 6 để ra lại từ đầu.",
+    text: "Dừng đúng ô có ngựa của người khác thì đá con đó về lại chuồng xuất phát, nó phải chờ đôi hoặc 1-6 để ra lại từ đầu.",
     frames: 5,
     pace: 1000,
     scene: (f) => (
       <div className="gLine wide">
-        <Die n={2} />
+        <Pair dice={[1, 2]} />
         <HorseBoard
           view="-2 -2 154 92"
           color={race}
-          pieces={{ a: [[2, 3, 4, 4, 4][f]], b: [f < 2 ? 46 : -1] }}
+          pieces={{ a: [[1, 2, 4, 4, 4][f]], b: [f < 2 ? 46 : -1] }}
         />
       </div>
     ),
@@ -829,7 +855,7 @@ const horse: Step[] = [
     scene: (f) => (
       <div className="gLine wide">
         <div className="gCol">
-          <Die n={f ? 2 : 5} />
+          <Pair dice={f ? [1, 1] : [2, 5]} />
           <Tag tone={f ? "good" : "bad"}>{f ? "Đi được" : "Bị chắn"}</Tag>
         </div>
         <HorseBoard
@@ -841,24 +867,39 @@ const horse: Step[] = [
     ),
   },
   {
-    title: "Lên chuồng",
-    text: "Đi hết vòng thì rẽ vào chuồng đánh số 1 đến 6. Phải tung vừa đủ, không được dư. Chơi 2 ngựa cần chiếm ô 6 và 5, chơi 4 ngựa là ô 6, 5, 4, 3.",
-    frames: 4,
-    pace: 1200,
+    title: "Dừng đúng cửa rồi lên chuồng",
+    text: "Đi hết vòng phải dừng đúng cửa chuồng. Từ cửa, ra mấy điểm thì lên ô đó, như 1-3 lên ô 4. Trong chuồng, mỗi lần ra đôi được leo thêm 1 ô.",
+    frames: 5,
+    pace: 1500,
     scene: (f) => (
       <div className="gLine wide">
-        <Die n={[6, 6, 5, 5][f]} />
+        <div className="gCol">
+          <Pair
+            dice={
+              [
+                [2, 3],
+                [2, 3],
+                [1, 3],
+                [5, 5],
+                [2, 2],
+              ][f]
+            }
+          />
+          <Tag tone={f > 1 ? "good" : undefined}>
+            {["Cần 5", "Tới cửa", "Lên ô 4", "Lên ô 5", "Lên ô 6"][f]}
+          </Tag>
+        </div>
         <HorseBoard
           view={near}
           color={race}
-          pieces={{ a: [f < 1 ? 55 : 61, [53, 55, 55, 60][f]], b: [] }}
+          pieces={{ a: [[50, 55, 59, 60, 61][f]], b: [] }}
         />
       </div>
     ),
   },
   {
     title: "Tính xu",
-    text: `Người về nhất thắng ngay, những người còn lại xếp hạng theo quãng đường đã đi. Nhì, ba, tư trả ${stake}, ${stake * 2}, ${stake * 3} xu cho người nhất. Có máy chơi cùng thì không tính xu.`,
+    text: `Đủ ngựa ở các ô cao nhất (2 ngựa là ô 6 và 5) thì thắng ngay. Còn lại xếp theo quãng đường đã đi. Nhì, ba, tư trả ${stake}, ${stake * 2}, ${stake * 3} xu cho người nhất. Có máy chơi cùng thì không tính xu.`,
     frames: 2,
     pace: 1900,
     scene: (f) => (
