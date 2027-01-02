@@ -876,23 +876,36 @@ export function TycoonGame({
 }
 export function TycoonSettings({ room: r }: { room: Room }) {
   const s = r.data!.state;
+  // Fetch the models while the room waits.
+  useEffect(() => void import("./tycoon-kit").then((v) => v.preload()), []);
   return (
-    <label className="line">
-      Thời gian chơi
-      <select
-        disabled={s.host !== r.id}
-        value={s.minutes ?? 25}
-        onChange={(e) =>
-          r.send("minutes", undefined, { count: +e.target.value })
-        }
-      >
-        {lengths.map((n) => (
-          <option key={n} value={n}>
-            Khoảng {n} phút
-          </option>
-        ))}
-      </select>
-    </label>
+    <>
+      <label className="line">
+        Thời gian chơi
+        <select
+          disabled={s.host !== r.id}
+          value={s.minutes ?? 25}
+          onChange={(e) =>
+            r.send("minutes", undefined, { count: +e.target.value })
+          }
+        >
+          {lengths.map((n) => (
+            <option key={n} value={n}>
+              Khoảng {n} phút
+            </option>
+          ))}
+        </select>
+      </label>
+      <small>
+        <a
+          href={import.meta.env.BASE_URL + "credits.html"}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Tác giả mô hình 3D
+        </a>
+      </small>
+    </>
   );
 }
 export const tycoonStakes = (bots: boolean) =>

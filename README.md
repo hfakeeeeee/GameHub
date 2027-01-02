@@ -74,7 +74,9 @@ Texas Hold’em No Limit cho 2–9 người thật, cược bằng ví xu GameHu
 - Trước khi tung, mỗi lượt được đề nghị trao đổi đất kèm tiền 2 lần, chỉ với đất chưa xây.
 - Thiếu tiền trả nợ thì bán nhà, bán đất cho ngân hàng bằng nửa giá. Bán hết vẫn thiếu thì phá sản, đất về ngân hàng.
 - Hết giờ thì chơi nốt vòng đang dở rồi xếp hạng theo tổng tài sản. Hạng nhì tới hạng sáu trả người nhất 2, 4, 6, 8, 10 xu. Bàn có máy từ đầu thì không tính xu. Rời giữa ván thì máy chơi thay và người rời trả như hạng bét.
-- Bàn 3D dùng Three.js, chỉ tải khi vào ván. Mô hình nằm trong `tycoon-models.ts`. Máy yếu tự giảm độ nét và bóng đổ, máy không có WebGL dùng bàn phẳng. Người chơi cũng tự chuyển được giữa 3D và phẳng. `public/tycoon.webp` là ảnh chụp các mô hình, tạo bằng `TycoonScene.portraits()`.
+- Bàn 3D dùng Three.js, chỉ tải khi vào ván. Mô hình thật nằm trong `public/tycoon.glb` (khoảng 7 MB, tải sẵn từ phòng chờ), `tycoon-kit.ts` xếp chúng lên từng ô. Máy quá yếu hoặc tải lỗi thì dùng mô hình đơn giản trong `tycoon-models.ts`. Máy yếu tự giảm độ nét, bóng đổ và chuyển động nền, máy không có WebGL dùng bàn phẳng. Người chơi cũng tự chuyển được giữa 3D và phẳng.
+- `public/tycoon.webp` là ảnh chụp các mô hình, tạo bằng `TycoonScene.portraits()`. Tác giả mô hình ghi trong `public/credits.html`.
+- Làm lại mô hình: tải từng mô hình trong `public/credits.html` thành `<tên>/model.glb` (tên xem trong `assets.py`), chép `tools/models/*.py` vào cùng thư mục, tạo `out/` và `prev/`, chạy `blender -b --python bake.py -- <tên>` rồi `node pack.mjs out tycoon.glb`.
 - `npm run test:tycoon` kiểm tra luật. `npm run test:tycoon:ui` cần Worker và Vite local, `npm run test:tycoon:wallet` cần thêm nhánh Neon development.
 
 ## Lô tô

@@ -25,6 +25,28 @@
 .tyHost canvas:active {
   cursor: grabbing;
 }
+.tyLoad {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 10px 16px;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  border-radius: 12px;
+  background: #1c1424e6;
+  color: #fff6df;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tyLoad progress {
+  width: 150px;
+  height: 6px;
+  accent-color: #ffc93f;
+}
 .tyFlat {
   display: grid;
   place-items: center;

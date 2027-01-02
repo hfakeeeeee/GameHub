@@ -1,9 +1,12 @@
 // The printed board, shared by the 3D table and the flat one.
 import { cells, money } from "./tycoon";
 
-export const corner = 1.7;
+export const corner = 2.3;
 export const half = (7 + corner * 2) / 2;
 export const rim = 0.35;
+// Half the width of the railway square and the radius of its corners
+export const track = 3.2;
+export const bend = 0.8;
 export const colors = [
   "#8fce5a",
   "#c98b4b",
@@ -33,26 +36,40 @@ export function middle(i: number) {
 export const span = (i: number) =>
   i & 7 ? ((i >> 3) & 1 ? [corner, 1] : [1, corner]) : [corner, corner];
 // Landmarks stand on the far side, so they never hide the name of a cell.
+const ahead = (i: number, by: number) => {
+  const [x, z] = middle(i);
+  return [
+    [x, z + by],
+    [x + by, z],
+    [x, z + by],
+    [x - by, z],
+  ][i >> 3];
+};
+const land = (i: number) => cells[i].kind === "land";
 export function stand(i: number) {
   const [x, z] = middle(i);
-  if (!(i & 7)) return [x, z - 0.3];
-  return [
-    [x, z - 0.48],
-    [x - 0.46, z],
-    [x, z - 0.48],
-    [x + 0.46, z],
-  ][i >> 3];
+  return i & 7 ? ahead(i, land(i) ? -0.69 : -0.42) : [x, z - 0.38];
 }
+// Width and depth of the ground under a landmark.
+export const ground = (i: number) => {
+  if (!(i & 7)) return [2.2, 1.5];
+  const d = land(i) ? 0.88 : 1.4;
+  return (i >> 3) & 1 ? [d, 0.95] : [0.95, d];
+};
 export function lane(i: number) {
   const [x, z] = middle(i);
-  if (!(i & 7)) return [x, z + 0.35];
-  return [
-    [x, z + 0.42],
-    [x + 0.42, z],
-    [x, z + 0.42],
-    [x - 0.42, z],
-  ][i >> 3];
+  return i & 7 ? ahead(i, 0.76) : [x, z + 0.47];
 }
+// The four plots of a land cell, between the landmark and its name: in a row,
+// or two by two on the sides, so every front faces the camera.
+export const plot = (i: number, k: number) => {
+  const [x, z] = ahead(i, 0.08);
+  return (i >> 3) & 1
+    ? [x + ((k % 2) - 0.5) * 0.28, z + (k > 1 ? -0.24 : 0.22)]
+    : [x + (k - 1.5) * 0.235, z];
+};
+// The middle of them, for the hotel
+export const yard = (i: number) => ahead(i, (i >> 3) & 1 ? 0.01 : 0.08);
 export function cellAt(x: number, z: number) {
   for (let i = 0; i < 32; i++) {
     const [a, b] = middle(i),
@@ -152,9 +169,9 @@ export function paint(canvas: HTMLCanvasElement, pixels: number) {
     c.save();
     c.rotate((q * Math.PI) / 2);
     for (const [x, y, r] of [
-      [3.0, 3.0, 0.3],
-      [2.55, 3.15, 0.2],
-      [3.15, 2.55, 0.2],
+      [2.45, 2.45, 0.22],
+      [2.12, 2.56, 0.15],
+      [2.56, 2.12, 0.15],
     ])
       for (const k of [1, 0.62, 0.28]) {
         c.beginPath();
@@ -165,7 +182,24 @@ export function paint(canvas: HTMLCanvasElement, pixels: number) {
   }
   c.strokeStyle = "#f2c35a";
   c.strokeRect(-inner * u, -inner * u, inner * 2 * u, inner * 2 * u);
-  drum(c, u);
+  // The railway around the drum
+  const line = (w: number, color: string, dash: number[] = []) => {
+    const q = track - 0.002;
+    c.beginPath();
+    c.roundRect(-q * u, -q * u, q * 2 * u, q * 2 * u, bend * u);
+    c.lineWidth = w * u;
+    c.strokeStyle = color;
+    c.setLineDash(dash.map((v) => v * u));
+    c.stroke();
+  };
+  line(0.36, "#7d6a58");
+  line(0.3, "#9b8672", [0.02, 0.03]);
+  line(0.25, "#4a2f20", [0.05, 0.075]);
+  line(0.16, "#d9dde2");
+  line(0.12, "#7d6a58");
+  line(0.12, "#4a2f20", [0.05, 0.075]);
+  c.setLineDash([]);
+  drum(c, u * 0.88);
   const write = (
     text: string,
     x: number,
@@ -223,15 +257,38 @@ export function paint(canvas: HTMLCanvasElement, pixels: number) {
     c.fill();
     const [lx, lz] = lane(i);
     if (tint) {
-      // The region's colour under the landmark
-      const [sx, sz] = stand(i),
-        side = (i >> 3) & 1;
+      // The region's colour under the landmark and the plots
+      const side = (i >> 3) & 1,
+        deep = corner / 2 + 0.37;
       c.save();
       c.clip();
       c.fillStyle = tint;
-      if (side) c.fillRect((sx - 0.41) * u, top, 0.86 * u + 0.08 * u, d * u);
-      else c.fillRect(left, (sz - 0.41) * u, w * u, 0.9 * u);
+      if (side)
+        c.fillRect(
+          (i >> 3 === 3 ? x - 0.37 : x - corner / 2) * u,
+          top,
+          deep * u,
+          d * u,
+        );
+      else c.fillRect(left, top, w * u, deep * u);
       c.restore();
+      c.strokeStyle = "#ffffff99";
+      c.lineWidth = 0.012 * u;
+      c.fillStyle = "#00000014";
+      for (let k = 0; k < 4; k++) {
+        const [px, pz] = plot(i, k),
+          [pw, pd] = side ? [0.25, 0.42] : [0.205, 0.56];
+        c.beginPath();
+        c.roundRect(
+          (px - pw / 2) * u,
+          (pz - pd / 2) * u,
+          pw * u,
+          pd * u,
+          0.03 * u,
+        );
+        c.fill();
+        c.stroke();
+      }
     }
     if (i & 7) {
       const wide = (i >> 3) & 1 ? 0.76 : 0.88,
@@ -250,6 +307,6 @@ export function paint(canvas: HTMLCanvasElement, pixels: number) {
       );
       if (cell.price)
         write(money(cell.price), lx, lz + 0.26, 0.18, wide, "#a3211f");
-    } else write(cell.name, x, z + 0.62, 0.25, 1.5, "#7a1518");
+    } else write(cell.name, x, z + 0.95, 0.26, 2, "#7a1518");
   });
 }

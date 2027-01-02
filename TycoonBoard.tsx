@@ -203,7 +203,8 @@ export function TycoonBoard({
     scene = useRef<TycoonScene>(null),
     pick = useRef(onPick),
     latest = useRef({ look, dice, chosen });
-  const [ready, done] = useState(false);
+  const [ready, done] = useState(false),
+    [loaded, part] = useState(0);
   pick.current = onPick;
   latest.current = { look, dice, chosen };
   useEffect(() => {
@@ -214,7 +215,12 @@ export function TycoonBoard({
         if (gone) return;
         const s = new TycoonScene(
           host.current!,
-          { pick: (c) => pick.current(c), fail: onFail, free: onFree },
+          {
+            pick: (c) => pick.current(c),
+            fail: onFail,
+            free: onFree,
+            load: part,
+          },
           calm,
         );
         scene.current = stage.current = s;
@@ -230,6 +236,7 @@ export function TycoonBoard({
       scene.current?.dispose();
       scene.current = stage.current = null;
       done(false);
+      part(0);
     };
   }, [flat]);
   useEffect(() => scene.current?.look(look), [look]);
@@ -237,6 +244,12 @@ export function TycoonBoard({
   return (
     <>
       <div ref={host} className="tyHost" hidden={flat} />
+      {!flat && ready && loaded < 1 && (
+        <p className="tyLoad" role="status">
+          Đang dựng cảnh 3D
+          <progress value={loaded} />
+        </p>
+      )}
       {(flat || !ready) && (
         <FlatBoard look={look} dice={dice} chosen={chosen} onPick={onPick} />
       )}

@@ -1,6 +1,7 @@
 // The 3D table. Loaded only when a game of Cờ tỉ phú opens.
 import {
   AdditiveBlending,
+  Box3,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -13,6 +14,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  MeshStandardMaterial,
+  NeutralToneMapping,
+  PMREMGenerator,
   MOUSE,
   PCFShadowMap,
   PerspectiveCamera,
@@ -26,6 +30,7 @@ import {
   Shape,
   ShapeGeometry,
   Path,
+  Sphere,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -37,20 +42,35 @@ import {
   type Object3D,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { cells, hotel, money, size, walkTime, type Happening } from "./tycoon";
 import {
+  buildTime,
+  cells,
+  hotel,
+  money,
+  size,
+  walkTime,
+  type Happening,
+} from "./tycoon";
+import {
+  bend,
   cellAt,
+  ground,
   half,
   lane,
   middle,
   paint,
+  plot,
   rim,
   span,
   stand,
   teams,
+  track,
+  yard,
 } from "./tycoon-art";
 import { model } from "./tycoon-models";
+import { figures, Kit, placeOf } from "./tycoon-kit";
 
 export type Look = {
   seats: { id: string; piece: number; at: number; out: boolean }[];
@@ -70,16 +90,70 @@ const bounce = (t: number) => {
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const drop = (t: number) =>
   t < 0.6 ? 1 - (t / 0.6) ** 2 : Math.sin(((t - 0.6) / 0.4) * Math.PI) * 0.16;
-const nameOf = (i: number) =>
-  cells[i].kind === "station"
-    ? "station"
-    : cells[i].kind === "luck"
-      ? "luck" + cells[i].deck
-      : i;
-const scaleOf = (i: number) =>
-  i & 7 ? (cells[i].kind === "land" ? 0.92 : 0.86) : 1.05;
-// Landmarks are a little taller than their models.
+// The simple shapes, for devices that cannot load the real models
+const scaleOf = (i: number) => (i & 7 ? 0.9 : 1.15);
 const tall = (i: number) => (i & 7 ? 1.22 : 1);
+// The drum stands this high above the board.
+const deck = 0.2;
+// Point and direction on the railway after a distance
+const straight = (track - bend) * 2,
+  arc = (Math.PI / 2) * bend,
+  loop = (straight + arc) * 4;
+function rail(s: number) {
+  s = ((s % loop) + loop) % loop;
+  const leg = Math.floor(s / (straight + arc)),
+    d = s - leg * (straight + arc);
+  // Along the near side to the left, then around like the pieces
+  let x = track - bend - Math.min(d, straight),
+    z = track,
+    turn = -Math.PI / 2;
+  if (d > straight) {
+    const a = (d - straight) / bend;
+    x -= Math.sin(a) * bend;
+    z -= (1 - Math.cos(a)) * bend;
+    turn -= a;
+  }
+  for (let k = 0; k < leg; k++) {
+    [x, z] = [-z, x];
+    turn -= Math.PI / 2;
+  }
+  return { x, z, turn };
+}
+// A soft round spot for smoke, dust and light
+function glow() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!,
+    p = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  p.addColorStop(0, "#ffffffff");
+  p.addColorStop(0.4, "#ffffff90");
+  p.addColorStop(1, "#ffffff00");
+  g.fillStyle = p;
+  g.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(c);
+}
+// Lacquered wood for the side of the board
+function wood() {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#6a2314";
+  g.fillRect(0, 0, 1024, 64);
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = i % 3 ? "#3e120a55" : "#a34a2866";
+    g.lineWidth = 0.6 + (i % 4) * 0.5;
+    g.beginPath();
+    const y = (i * 37) % 64;
+    g.moveTo(0, y);
+    for (let x = 0; x <= 1024; x += 64)
+      g.lineTo(x, y + Math.sin(x / 90 + i) * 2.4);
+    g.stroke();
+  }
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
 function face(n: number) {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
@@ -143,17 +217,23 @@ export class TycoonScene {
   private world = new World();
   private camera = new PerspectiveCamera(32, 1, 0.5, 90);
   private controls: OrbitControls;
-  private sun = new DirectionalLight("#fff1d6", 2.5);
+  private sun = new DirectionalLight("#fff0d8", 2.9);
   private solid = new MeshLambertMaterial({ vertexColors: true });
-  private marks: Mesh[] = [];
+  private marks: Group[] = [];
+  private flags: Group[] = [];
+  private kit: Kit | null = null;
+  // Small movements that never stop: boats, smoke, the train.
+  private life: ((t: number, gap: number) => void)[] = [];
+  private soft = glow();
+  private stage = new Group();
+  private near = { cell: -1, until: 0 };
   private frames: Mesh[] = [];
-  private bases: Mesh[] = [];
   private homes: Group[] = [];
   private tokens = new Map<string, Group>();
   private dice: Mesh[] = [];
   private petals: Mesh[] = [];
   private ring: Mesh;
-  private teamPaint: MeshLambertMaterial[];
+  private teamPaint: MeshStandardMaterial[];
   private tweens: Tween[] = [];
   private busy = new Set<string>();
   private view: Look = { seats: [], own: {} };
@@ -161,10 +241,12 @@ export class TycoonScene {
   private until = 0;
   private last = 0;
   private slow: number[] = [];
+  private settled = Infinity;
   private level = 0;
   private fit = 20;
   private mid = 0;
   private tilt = 0.95;
+  private lean = 0.95;
   private small = false;
   private free = false;
   private focus = -1;
@@ -180,6 +262,8 @@ export class TycoonScene {
       fail: () => void;
       // The player turned the table by hand, or went back.
       free: (yes: boolean) => void;
+      // How much of the models has arrived, 1 when they are on the table.
+      load?: (part: number) => void;
     },
     private calm: boolean,
   ) {
@@ -191,6 +275,16 @@ export class TycoonScene {
     r.shadowMap.enabled = true;
     r.shadowMap.type = PCFShadowMap;
     r.shadowMap.autoUpdate = false;
+    r.toneMapping = NeutralToneMapping;
+    r.toneMappingExposure = 1.12;
+    r.localClippingEnabled = true;
+    const room = new PMREMGenerator(r);
+    this.world.environment = room.fromScene(
+      new RoomEnvironment(),
+      0.04,
+    ).texture;
+    this.world.environmentIntensity = 0.55;
+    room.dispose();
     r.domElement.className = "tyCanvas";
     r.domElement.setAttribute("aria-hidden", "true");
     host.appendChild(r.domElement);
@@ -210,8 +304,8 @@ export class TycoonScene {
     document.fonts
       ?.load('900 30px "Nunito Variable"', "Vịnh Hạ Long ở Đà Lạt tỉ ũ ễ")
       .then(draw, () => {});
-    const side = new MeshLambertMaterial({ color: "#6b1218" }),
-      top = new MeshLambertMaterial({ map });
+    const side = new MeshStandardMaterial({ map: wood(), roughness: 0.35 }),
+      top = new MeshStandardMaterial({ map, roughness: 0.55 });
     const board = new Mesh(new BoxGeometry(all, 0.4, all), [
       side,
       side,
@@ -224,33 +318,39 @@ export class TycoonScene {
     board.receiveShadow = true;
     this.world.add(board);
     const foot = new Mesh(
-      new BoxGeometry(all + 0.3, 0.12, all + 0.3),
-      new MeshLambertMaterial({ color: "#c8963a" }),
+      new RoundedBoxGeometry(all + 0.34, 0.16, all + 0.34, 3, 0.07),
+      new MeshStandardMaterial({
+        color: "#d9a441",
+        metalness: 0.85,
+        roughness: 0.28,
+      }),
     );
     foot.position.y = -0.42;
-    this.world.add(foot);
-    this.world.add(new HemisphereLight("#ffffff", "#c98a6a", 2.1));
+    this.world.add(foot, this.stage);
+    this.world.add(new HemisphereLight("#eaf3ff", "#c98a6a", 0.75));
     const sun = this.sun;
-    sun.position.set(-6, 13, 5);
+    sun.position.set(-7, 12, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.02;
     Object.assign(sun.shadow.camera, {
-      left: -8,
-      right: 8,
-      top: 8,
-      bottom: -8,
+      left: -8.8,
+      right: 8.8,
+      top: 8.8,
+      bottom: -8.8,
       near: 2,
       far: 30,
     });
     this.world.add(sun);
     this.teamPaint = teams.map(
       (c) =>
-        new MeshLambertMaterial({
+        new MeshStandardMaterial({
           color: c,
           emissive: c,
-          emissiveIntensity: 0.25,
+          emissiveIntensity: 0.3,
+          roughness: 0.35,
+          side: DoubleSide,
         }),
     );
     const outline = (w: number, d: number, k: number) => {
@@ -266,52 +366,49 @@ export class TycoonScene {
       s.holes.push(box(new Path(), w / 2 - k, d / 2 - k));
       return new ShapeGeometry(s).rotateX(-Math.PI / 2);
     };
-    const wide = outline(1, 1.7, 0.075),
-      long = outline(1.7, 1, 0.075),
-      disc = new CylinderGeometry(0.5, 0.52, 0.05, 28);
+    const deep = span(0)[0],
+      wide = outline(1, deep, 0.075),
+      long = outline(deep, 1, 0.075);
     const gold = new MeshBasicMaterial({ color: "#ffe14d" });
     this.ring = new Mesh(wide, gold);
     this.ring.position.y = 0.03;
     this.ring.visible = false;
     this.ring.userData = {
-      wide: outline(1, 1.7, 0.1),
-      tall: outline(1.7, 1, 0.1),
-      big: outline(1.7, 1.7, 0.1),
+      wide: outline(1, deep, 0.1),
+      tall: outline(deep, 1, 0.1),
+      big: outline(deep, deep, 0.1),
     };
     this.world.add(this.ring);
     cells.forEach((c, i) => {
-      const [x, z] = stand(i),
-        m = new Mesh(model(nameOf(i)), this.solid);
-      m.castShadow = m.receiveShadow = true;
+      const m = new Group(),
+        [x, z] = stand(i);
       m.position.set(x, 0, z);
-      m.scale
-        .set(1, tall(i), 1)
-        .multiplyScalar(scaleOf(i) * (c.price && c.kind !== "tax" ? 0.78 : 1));
       m.userData.cell = i;
       this.world.add(m);
       this.marks[i] = m;
       if (!c.price || c.kind === "tax") return;
       const [a, b] = middle(i),
-        f = new Mesh((i >> 3) & 1 ? long : wide, this.teamPaint[0]);
-      f.position.set(a, 0.012, b);
-      f.visible = false;
-      const d = new Mesh(disc, this.teamPaint[0]);
-      d.position.set(x, 0.01, z);
-      d.visible = false;
-      d.receiveShadow = true;
-      const g = new Group();
-      this.world.add(f, d, g);
+        f = new Mesh((i >> 3) & 1 ? long : wide, this.teamPaint[0]),
+        g = new Group(),
+        flag = this.flag();
+      f.position.set(a, 0.014, b);
+      // The flag of the owner stands in a far corner of the ground.
+      const [w, d] = ground(i);
+      flag.position.set(x + w / 2 - 0.05, 0, z + d / 2 - 0.05);
+      f.visible = flag.visible = false;
+      this.world.add(f, g, flag);
       this.frames[i] = f;
-      this.bases[i] = d;
+      g.userData.cell = i;
       this.homes[i] = g;
+      this.flags[i] = flag;
     });
     const faces = [2, 5, 1, 6, 3, 4].map(
-        (n) => new MeshLambertMaterial({ map: face(n) }),
+        (n) => new MeshStandardMaterial({ map: face(n), roughness: 0.25 }),
       ),
       cube = new RoundedBoxGeometry(0.8, 0.8, 0.8, 3, 0.1);
     for (const x of [-0.62, 0.62]) {
       const d = new Mesh(cube, faces);
-      d.position.set(x, 0.4, 0.2);
+      d.position.set(x, deck + 0.4, 0.2);
       d.rotation.y = x;
       d.castShadow = true;
       this.world.add(d);
@@ -355,6 +452,327 @@ export class TycoonScene {
     this.resize();
     r.shadowMap.needsUpdate = true;
     this.wake(600);
+    const { deviceMemory = 8, connection } = navigator as {
+      deviceMemory?: number;
+      connection?: { saveData?: boolean };
+    };
+    if (deviceMemory < 2 || connection?.saveData) this.furnish();
+    else
+      Kit.load((p) => !this.gone && on.load?.(p)).then(
+        (kit) => {
+          if (this.gone) return;
+          this.kit = kit;
+          this.furnish();
+        },
+        () => !this.gone && this.furnish(),
+      );
+  }
+  private flag() {
+    const g = new Group(),
+      pole = new Mesh(
+        new CylinderGeometry(0.012, 0.016, 0.62, 8),
+        new MeshStandardMaterial({
+          color: "#e9c15a",
+          metalness: 0.8,
+          roughness: 0.3,
+        }),
+      ),
+      cloth = new Mesh(new PlaneGeometry(0.3, 0.19, 8, 1), this.teamPaint[0]);
+    pole.position.y = 0.31;
+    cloth.position.set(0.155, 0.51, 0);
+    pole.castShadow = cloth.castShadow = true;
+    g.add(pole, cloth);
+    return g;
+  }
+  // Put the models on the table, real ones when they have arrived.
+  private furnish() {
+    const { kit } = this;
+    this.life = [];
+    cells.forEach((c, i) => {
+      const m = this.marks[i];
+      m.clear();
+      if (kit) m.add(kit.place(i, ...(ground(i) as [number, number])));
+      else {
+        const toy = new Mesh(
+          model(c.kind === "station" || c.kind === "luck" ? placeOf(i) : i),
+          this.solid,
+        );
+        toy.castShadow = toy.receiveShadow = true;
+        toy.scale.set(1, tall(i), 1).multiplyScalar(scaleOf(i));
+        m.add(toy);
+      }
+      m.userData.set = false;
+      if (kit) this.liven(i, m);
+      if (this.calm) return;
+      // One after another around the board
+      m.scale.setScalar(0.001);
+      this.tween(
+        650,
+        (t) => m.scale.set(smooth(t), Math.max(0.001, bounce(t)), smooth(t)),
+        undefined,
+        120 + i * 45,
+      );
+    });
+    for (const [id, g] of this.tokens) {
+      this.world.remove(g);
+      this.tokens.delete(id);
+    }
+    this.busy.clear();
+    if (kit) this.centre(kit);
+    this.life.push((t) => {
+      for (const f of this.flags) {
+        if (!f?.visible) continue;
+        const p = (f.children[1] as Mesh).geometry.attributes.position;
+        for (let k = 0; k < p.count; k++) {
+          const x = p.getX(k) + 0.15;
+          p.setZ(k, Math.sin(x * 16 - t * 5 + f.position.x) * 0.035 * x * 4);
+        }
+        p.needsUpdate = true;
+      }
+    });
+    this.look(this.view);
+    this.settled = performance.now() + 3500;
+    this.on.load?.(1);
+  }
+  // The bronze drum and the train around it
+  private centre(kit: Kit) {
+    this.stage.clear();
+    const drum = kit.mesh("drum2", 5.36);
+    drum.scale.y = (deck / 0.16) * 1;
+    const metal = (drum.material as MeshStandardMaterial).clone();
+    Object.assign(metal, { metalness: 0.55, roughness: 0.38 });
+    drum.material = metal;
+    this.stage.add(drum);
+    const train = [
+        kit.mesh("loco", 0.86),
+        ...[1, 2, 3].map(() => kit.mesh("coach", 0.7)),
+      ],
+      // Two wheels of the train follow the rails.
+      place = (at: number) =>
+        train.forEach((m, k) => {
+          const s = at - (k ? 0.84 + (k - 1) * 0.76 : 0),
+            a = rail(s + 0.22),
+            b = rail(s - 0.22);
+          m.position.set((a.x + b.x) / 2, 0.01, (a.z + b.z) / 2);
+          m.rotation.y =
+            Math.atan2(a.x - b.x, a.z - b.z) - (k ? Math.PI / 2 : 0);
+        });
+    for (const m of train) m.castShadow = false;
+    this.stage.add(...train);
+    const leg = loop / 4,
+      first = straight / 2 + 1.2;
+    place(first);
+    this.smoke(
+      () => {
+        const p = train[0].position;
+        return [p.x, 0.34, p.z];
+      },
+      9,
+      0.16,
+      "#f4f1ec",
+    );
+    // Ride for a while, then wait at the next station.
+    this.life.push((t) => {
+      const n = t / 9,
+        k = Math.floor(n);
+      place(first + leg * (k + smooth(Math.min(1, (n - k) / 0.72))));
+    });
+  }
+  // Soft puffs that rise from a moving point
+  private smoke(
+    from: () => [number, number, number],
+    n: number,
+    size: number,
+    color: string,
+  ) {
+    const list = Array.from({ length: n }, () => {
+      const s = new Sprite(
+        new SpriteMaterial({
+          map: this.soft,
+          color,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0,
+        }),
+      );
+      s.raycast = () => {};
+      this.stage.add(s);
+      return { s, at: from(), k: -1 };
+    });
+    this.life.push((t) =>
+      list.forEach((p, i) => {
+        const q = t / 2.6 + i / n,
+          k = Math.floor(q),
+          f = q - k;
+        if (k !== p.k) {
+          p.k = k;
+          p.at = from();
+        }
+        p.s.position.set(
+          p.at[0] + Math.sin(i * 3 + t * 0.6) * 0.06 + f * 0.16,
+          p.at[1] + f * 0.75,
+          p.at[2],
+        );
+        p.s.scale.setScalar(size * (0.5 + f * 2));
+        p.s.material.opacity = Math.sin(Math.min(1, f * 1.4) * Math.PI) * 0.5;
+      }),
+    );
+  }
+  // What moves on one cell while nobody plays
+  private liven(i: number, m: Group) {
+    const place = m.children[0] as Group,
+      at = (name: string) => place.children.filter((v) => v.name === name),
+      [x, z] = stand(i);
+    for (const [name, swing, way] of [
+      ["boat", 0.06, 0.05],
+      ["junk", 0.035, 0.07],
+      ["floating", 0.02, 0.02],
+    ] as const)
+      at(name).forEach((b, k) => {
+        const { x: bx, y: by, z: bz } = b.position,
+          turn = b.rotation.y,
+          p = i + k * 2;
+        b.castShadow = false;
+        this.life.push((t) => {
+          b.position.set(
+            bx + Math.sin(t * 0.35 + p) * way,
+            by + Math.sin(t * 1.5 + p) * 0.008,
+            bz + Math.cos(t * 0.27 + p) * way * 0.5,
+          );
+          b.rotation.set(
+            Math.sin(t * 1.2 + p) * swing,
+            turn + Math.sin(t * 0.3 + p) * 0.12,
+            Math.cos(t * 1.4 + p) * swing,
+          );
+        });
+      });
+    at("lantern").forEach((l, k) => {
+      const old = (l as Mesh).material as MeshStandardMaterial,
+        lit = old.clone();
+      lit.emissive.set("#ffb45a");
+      lit.emissiveMap = old.map;
+      (l as Mesh).material = lit;
+      const s = new Sprite(
+        new SpriteMaterial({
+          map: this.soft,
+          color: "#ffb648",
+          blending: AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
+        }),
+      );
+      s.raycast = () => {};
+      s.position.copy(l.position).y += l.scale.y * 0.6;
+      place.add(s);
+      this.life.push((t) => {
+        const v = 0.75 + Math.sin(t * 2.1 + k * 2 + i) * 0.25;
+        lit.emissiveIntensity = v * 1.5;
+        s.material.opacity = v * 0.45;
+        s.scale.setScalar(l.scale.y * (1.4 + v * 0.5));
+        l.rotation.z = Math.sin(t * 1.3 + k) * 0.06;
+      });
+    });
+    at("palm").forEach((p, k) =>
+      this.life.push((t) => {
+        p.rotation.z = Math.sin(t * 0.9 + i + k) * 0.035;
+      }),
+    );
+    at("elephant").forEach((e) => {
+      const turn = e.rotation.y;
+      this.life.push((t) => {
+        e.rotation.y = turn + Math.sin(t * 0.5) * 0.22;
+        e.rotation.z = Math.sin(t * 1.6) * 0.025;
+      });
+    });
+    if (i === 16)
+      this.smoke(() => [x - 0.36, 0.5, z - 0.1], 5, 0.13, "#ffffff");
+    if (i === 18 || i === 23)
+      // Mountain mist
+      for (const k of [0, 1, 2]) {
+        const s = new Sprite(
+          new SpriteMaterial({
+            map: this.soft,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.5,
+          }),
+        );
+        s.raycast = () => {};
+        s.scale.set(0.75, 0.24, 1);
+        place.add(s);
+        this.life.push((t) => {
+          const f = (t * 0.05 + k / 3) % 1;
+          s.position.set((f - 0.5) * 1.1, 0.3 + k * 0.13, 0.28 - k * 0.24);
+          s.material.opacity = Math.sin(f * Math.PI) * 0.55;
+        });
+      }
+    if (i === 8 && this.kit) {
+      // The jam: everybody crawls around the corner, stopping all the time.
+      const cars = (
+        [
+          ["taxi", 0.44, 0],
+          ["bus", 0.66, 90],
+          ["car", 0.44, 0],
+          ["scooter", 0.28, 0],
+          ["van", 0.5, 90],
+          ["taxi", 0.44, 0],
+          ["cyclo", 0.34, 90],
+        ] as const
+      ).map(([name, size, turn]) => {
+        const c = this.kit!.mesh(name, size);
+        c.castShadow = false;
+        place.add(c);
+        return { c, turn: (turn * Math.PI) / 180 };
+      });
+      const w = 0.78,
+        d = 0.46,
+        r = 0.3,
+        sides = [
+          2 * (w - r),
+          (Math.PI / 2) * r,
+          2 * (d - r),
+          (Math.PI / 2) * r,
+        ],
+        all = sides.reduce((a, b) => a + b) * 2,
+        spot = (s: number) => {
+          s = ((s % all) + all) % all;
+          const back = s >= all / 2;
+          if (back) s -= all / 2;
+          let px = 0,
+            pz = 0;
+          if (s < sides[0]) [px, pz] = [w - r - s, d];
+          else if ((s -= sides[0]) < sides[1])
+            [px, pz] = [
+              -(w - r) - Math.sin(s / r) * r,
+              d - r + Math.cos(s / r) * r,
+            ];
+          else if ((s -= sides[1]) < sides[2]) [px, pz] = [-w, d - r - s];
+          else {
+            s -= sides[2];
+            [px, pz] = [
+              -(w - r) - Math.cos(s / r) * r,
+              -(d - r) - Math.sin(s / r) * r,
+            ];
+          }
+          return back ? [-px, -pz] : [px, pz];
+        };
+      this.life.push((t) =>
+        cars.forEach(({ c, turn }, k) => {
+          const s =
+              t * 0.13 +
+              Math.sin(t * 0.8 - k * 0.9) * 0.05 +
+              (k * all) / cars.length,
+            a = spot(s + 0.1),
+            b = spot(s - 0.1);
+          c.position.set((a[0] + b[0]) / 2, 0.05, (a[1] + b[1]) / 2);
+          c.rotation.y = Math.atan2(a[0] - b[0], a[1] - b[1]) - turn;
+        }),
+      );
+      const cones = this.kit.mesh("cones", 0.5);
+      cones.position.y = 0.05;
+      place.add(cones);
+    }
+    for (const f of this.life.slice(-12)) f(0, 0);
   }
   private loose(yes: boolean) {
     if (yes !== this.free) this.on.free(yes);
@@ -373,9 +791,12 @@ export class TycoonScene {
       ),
       this.camera,
     );
-    const m = ray.intersectObjects(this.marks, false)[0],
-      p = ray.ray.intersectPlane(new Plane(Y, 0), new Vector3());
-    return m ? (m.object.userData.cell as number) : p ? cellAt(p.x, p.z) : -1;
+    let m: Object3D | null =
+      ray.intersectObjects([...this.marks, ...this.homes.filter(Boolean)])[0]
+        ?.object ?? null;
+    while (m && m.userData.cell === undefined) m = m.parent;
+    const p = ray.ray.intersectPlane(new Plane(Y, 0), new Vector3());
+    return m ? (m.userData.cell as number) : p ? cellAt(p.x, p.z) : -1;
   }
   private resize() {
     const w = this.host.clientWidth,
@@ -389,7 +810,10 @@ export class TycoonScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     // Tall boxes look down from higher up, so the board fills them.
-    this.tilt = Math.min(0.9, Math.max(0.4, 0.48 + (w / h - 1) * 0.62));
+    this.tilt = this.lean = Math.min(
+      0.92,
+      Math.max(0.46, 0.54 + (w / h - 1) * 0.6),
+    );
     // The closest distance that still shows all four corners.
     const e = half + rim + 0.1,
       points = [
@@ -427,7 +851,7 @@ export class TycoonScene {
       }
     }
     const high = this.fit;
-    this.controls.minDistance = high * 0.3;
+    this.controls.minDistance = high * 0.25;
     this.controls.maxDistance = high * 1.25;
     this.loose(false);
     this.aim(high, 0);
@@ -436,6 +860,7 @@ export class TycoonScene {
   // Put the camera at a distance from a point on the board.
   private aim(d: number, x: number, z = this.mid) {
     this.controls.target.set(x, 0, z);
+    this.lean = this.tilt;
     this.camera.position.set(
       x,
       Math.cos(this.tilt) * d,
@@ -458,8 +883,8 @@ export class TycoonScene {
     if (this.gone) return;
     const gap = now - this.last,
       moving = this.tweens.length > 0;
-    const ambient = this.petals.length > 0;
-    // Falling petals alone do not need every frame.
+    const ambient = !this.calm && this.level < 2;
+    // Small movements alone do not need every frame.
     if (!moving && ambient && now > this.until && gap < 30) {
       this.frame = requestAnimationFrame(this.render);
       return;
@@ -478,12 +903,18 @@ export class TycoonScene {
         t.done?.();
       }
     }
-    if (ambient) this.fall(now);
+    if (ambient) {
+      const t = now / 1000;
+      for (const f of this.life) f(t, gap);
+      this.kit?.water.normalMap!.offset.set(t * 0.017, t * 0.011);
+      this.fall(now);
+    }
     if (!this.free) this.follow(Math.min(gap, 50));
     this.controls.update();
     if (moving) this.renderer.shadowMap.needsUpdate = true;
     this.renderer.render(this.world, this.camera);
-    if (moving && gap < 400) this.judge(gap);
+    // The first moments are spent on uploading models, so they do not count.
+    if (moving && now > this.settled) this.judge(Math.min(gap, 500));
     this.frame =
       this.tweens.length || ambient || now < this.until
         ? requestAnimationFrame(this.render)
@@ -492,15 +923,17 @@ export class TycoonScene {
   // Draw less when the device cannot keep up.
   private judge(gap: number) {
     this.slow.push(gap);
-    if (this.slow.length < 45) return;
-    const mid = [...this.slow].sort((a, b) => a - b)[22];
+    // A very slow device is known after a few pictures.
+    const spent = this.slow.reduce((a, b) => a + b, 0);
+    if (this.slow.length < 45 && (spent < 2500 || this.slow.length < 7)) return;
+    const mid = [...this.slow].sort((a, b) => a - b)[this.slow.length >> 1];
     this.slow = [];
     this.host.dataset.ms = mid.toFixed(1);
     if (this.level === 3 && mid > 75) return this.on.fail();
     if (mid < 27 || this.level === 3) return;
-    this.level++;
+    this.level = Math.min(3, this.level + (mid > 90 ? 2 : 1));
     this.host.dataset.level = String(this.level);
-    if (this.level === 2) {
+    if (this.level > 1 && this.sun.castShadow) {
       this.sun.castShadow = false;
       this.petals.forEach((p) => this.world.remove(p));
       this.petals = [];
@@ -514,23 +947,37 @@ export class TycoonScene {
   private follow(gap: number) {
     let x = 0,
       z = this.mid,
-      d = this.fit;
-    if (this.focus >= 0 && !this.calm) {
+      d = this.fit,
+      lean = this.tilt;
+    const close = performance.now() < this.near.until && !this.calm;
+    if (close) {
+      // Watch the builders.
+      [x, z] = middle(this.near.cell);
+      d *= this.small ? 0.34 : 0.33;
+      lean = Math.max(lean, 0.84);
+    } else if (this.focus >= 0 && !this.calm) {
       const [a, b] = middle(this.focus),
-        k = this.small ? 0.62 : 0.16;
+        k = this.small ? 0.66 : 0.3;
       x = a * k;
       z = this.mid + (b - this.mid) * k;
-      d *= this.small ? 0.66 : 0.93;
+      d *= this.small ? 0.6 : 0.82;
     }
-    const want = new Vector3(
-        x,
-        Math.cos(this.tilt) * d,
-        z + Math.sin(this.tilt) * d,
-      ),
-      k = this.calm ? 1 : 1 - Math.exp(-gap / 260);
-    if (want.distanceToSquared(this.camera.position) < 1e-4) return;
-    this.controls.target.lerp(new Vector3(x, 0, z), k);
-    this.camera.position.lerp(want, k);
+    const k = this.calm ? 1 : 1 - Math.exp(-gap / (close ? 210 : 260)),
+      at = this.controls.target,
+      far = this.camera.position.distanceTo(at);
+    if (
+      Math.abs(x - at.x) + Math.abs(z - at.z) + Math.abs(d - far) < 0.01 &&
+      Math.abs(lean - this.lean) < 0.003
+    )
+      return;
+    this.lean += (lean - this.lean) * k;
+    at.lerp(new Vector3(x, 0, z), k);
+    const long = far + (d - far) * k;
+    this.camera.position.set(
+      at.x,
+      Math.cos(this.lean) * long,
+      at.z + Math.sin(this.lean) * long,
+    );
     this.wake(120);
   }
   // Peach petals drift over the table on larger screens.
@@ -579,11 +1026,18 @@ export class TycoonScene {
         new CylinderGeometry(0.25, 0.28, 0.07, 24),
         this.teamPaint[piece],
       ),
-      body = new Mesh(model("p" + piece), this.solid);
+      [name, size, turn] = figures[piece],
+      body = this.kit
+        ? this.kit.mesh(name, size * 0.95)
+        : new Mesh(model("p" + piece), this.solid);
+    if (this.kit) body.rotation.y = turn;
     base.position.y = 0.035;
     body.position.y = 0.06;
     base.castShadow = body.castShadow = true;
-    g.add(base, body);
+    const face = new Group();
+    face.add(body);
+    face.rotation.y = 0.5;
+    g.add(base, face);
     g.scale.setScalar(1.25);
     this.world.add(g);
     this.tokens.set(id, g);
@@ -650,68 +1104,254 @@ export class TycoonScene {
         m = this.marks[i];
       if (o?.id === was?.id && o?.level === was?.level && m.userData.set)
         return;
-      const first = !m.userData.set;
+      const first = !m.userData.set,
+        flag = this.flags[i];
       m.userData.set = true;
-      this.frames[i].visible = this.bases[i].visible = !!o;
-      if (o)
-        this.frames[i].material = this.bases[i].material =
-          this.teamPaint[this.team(o.id)];
-      const to = scaleOf(i) * (o ? 1 : 0.78),
-        from = m.scale.x,
-        up = tall(i);
-      if (Math.abs(to - from) > 0.01) {
-        if (first || this.calm) m.scale.set(to, to * up, to);
-        else
-          this.tween(700, (t) =>
-            m.scale.set(
-              from + (to - from) * t,
-              (from + (to - from) * bounce(t) + Math.sin(t * Math.PI) * 0.25) *
-                up,
-              from + (to - from) * t,
-            ),
+      this.frames[i].visible = flag.visible = !!o;
+      if (o) {
+        const paint = this.teamPaint[this.team(o.id)];
+        this.frames[i].material = paint;
+        (flag.children[1] as Mesh).material = paint;
+        if (!first && !this.calm && o.id !== was?.id) {
+          // The flag is thrown in, and the landmark jumps.
+          this.tween(620, (t) => {
+            flag.position.y = drop(t) * (t < 0.6 ? 3.2 : 1);
+          });
+          this.tween(
+            520,
+            (t) =>
+              m.scale.set(
+                1 - Math.sin(t * Math.PI) * 0.06,
+                1 + Math.sin(t * Math.PI * 2) * 0.16 * (1 - t),
+                1 - Math.sin(t * Math.PI) * 0.06,
+              ),
+            () => m.scale.setScalar(1),
+            360,
           );
+        }
       }
       this.settle(i, o?.level ?? 0, first ? 99 : (was?.level ?? 0));
     });
     this.renderer.shadowMap.needsUpdate = true;
     this.wake(100);
   }
+  // A house of this street, each one in its own colour
+  private home1(k: number, i: number) {
+    if (!this.kit) {
+      const m = new Mesh(model("house"), this.solid);
+      m.scale.setScalar(1.35);
+      m.castShadow = true;
+      return m;
+    }
+    const m = this.kit.mesh("house", 0.58),
+      n = (k + i) % 4;
+    if (n) {
+      const own = (this.street[n] ??= (
+        m.material as MeshStandardMaterial
+      ).clone());
+      own.color.set(["#fff", "#ffe3a3", "#ffc9b8", "#c5e6d2"][n]);
+      m.material = own;
+    }
+    m.scale.y *= 0.92;
+    // Shorter and a little wider on the sides, where they stand two by two
+    if ((i >> 3) & 1) m.scale.multiply(new Vector3(1.06, 0.92, 0.74));
+    return m;
+  }
+  private street: MeshStandardMaterial[] = [];
   private settle(i: number, level: number, was: number) {
     const g = this.homes[i],
-      side = (i >> 3) & 1,
-      [x, z] = lane(i);
-    g.clear();
-    const add = (
-      name: string,
-      k: number,
-      n: number,
-      s: number,
-      lands: boolean,
-    ) => {
-      const m = new Mesh(model(name), this.solid),
-        o = (k - (n - 1) / 2) * 0.215;
-      m.castShadow = true;
-      m.scale.setScalar(s);
-      const to = side
-        ? [x + (i >> 3 === 1 ? -0.48 : 0.48), z + o]
-        : [x + o, z - 0.47];
-      m.position.set(to[0], 0, to[1]);
-      if (side && name === "hotel") m.rotation.y = Math.PI / 2;
-      g.add(m);
-      if (lands && !this.calm) {
-        m.position.y = 3;
+      live = was < 9 && !this.calm && !this.gone,
+      old = [...g.children];
+    if (live && was === level) return;
+    const wanted = level === hotel ? 1 : level;
+    if (live && level < was) {
+      // Sold: the last ones sink into a cloud of dust.
+      const rest = was === hotel ? 0 : level;
+      old.slice(rest).forEach((m) => {
+        const high = m.scale.y;
+        this.dust(m.position, 10, 0.5);
         this.tween(
-          520,
+          600,
           (t) => {
-            m.position.y = drop(t) * (t < 0.6 ? 3 : 1);
+            m.scale.y = Math.max(0.001, high * (1 - t * t));
+            m.rotation.z = Math.sin(t * 40) * 0.03;
           },
-          undefined,
-          (k - was) * 110,
+          () => g.remove(m),
         );
+      });
+      if (was !== hotel) return;
+    } else if (!live || level === hotel) {
+      if (live)
+        old.forEach((m, k) => {
+          const high = m.scale.y;
+          this.dust(m.position, 6, 0.4, k * 60);
+          this.tween(
+            360,
+            (t) => (m.scale.y = Math.max(0.001, high * (1 - t))),
+            () => g.remove(m),
+            k * 60,
+          );
+        });
+      else g.clear();
+    }
+    const from = !live || level === hotel || was === hotel ? 0 : was;
+    for (let k = from; k < wanted; k++) {
+      let m: Mesh;
+      if (level === hotel) {
+        m = this.kit
+          ? this.kit.mesh("hotel", 0.56)
+          : new Mesh(model("hotel"), this.solid);
+        const [a, b] = yard(i);
+        m.position.set(a, 0.01, b);
+        m.castShadow = true;
+      } else {
+        m = this.home1(k, i);
+        const [a, b] = plot(i, k);
+        m.position.set(a, 0.01, b);
       }
-    };
-    if (level === hotel) add("hotel", 0, 1, 0.95, was < hotel);
-    else for (let k = 0; k < level; k++) add("house", k, level, 1.2, k >= was);
+      g.add(m);
+      if (live) this.raise(i, m, level === hotel, (k - from) * 160);
+    }
+  }
+  // A building site: crane, scaffold, dust, and the house grows floor by
+  // floor while the camera watches.
+  private raise(i: number, m: Mesh, big: boolean, wait: number) {
+    const ms = buildTime - 250,
+      { kit } = this;
+    this.near = { cell: i, until: performance.now() + ms + wait + 250 };
+    this.wake(ms + wait + 900);
+    if (!kit) {
+      const high = m.scale.y;
+      m.scale.y = 0.001;
+      this.dust(m.position, 10, 0.5, wait);
+      this.tween(
+        900,
+        (t) => (m.scale.y = Math.max(0.001, high * bounce(t))),
+        undefined,
+        wait,
+      );
+      return;
+    }
+    const size = new Vector3();
+    m.geometry.boundingBox!.getSize(size).multiply(m.scale);
+    const whole = m.material as MeshStandardMaterial,
+      cut = new Plane(new Vector3(0, -1, 0), 0.01),
+      part = whole.clone();
+    part.clippingPlanes = [cut];
+    part.clipShadows = true;
+    m.material = part;
+    const site = new Group(),
+      crane = kit.mesh("crane", big ? 2 : 1.35),
+      net = [-1, 1].map((d) => {
+        const n = kit.mesh("scaffold");
+        n.scale.set(size.x * 1.16, (size.y * 1.05) / 0.82, 0.5);
+        n.position.z = (size.z / 2 + 0.035) * d;
+        return n;
+      });
+    site.position.copy(m.position);
+    site.add(...net);
+    const [cx, cz] = stand(i),
+      tower = new Group();
+    tower.position.set(
+      cx + (i >> 3 === 1 ? 0 : 0.34),
+      0.03,
+      cz + (i >> 3 === 1 ? 0.3 : 0.3),
+    );
+    tower.add(crane);
+    this.world.add(site, tower);
+    const start = Math.atan2(
+      m.position.x - tower.position.x,
+      m.position.z - tower.position.z,
+    );
+    const floors = big ? 7 : 4;
+    let told = -1;
+    m.visible = site.visible = tower.visible = false;
+    this.tween(
+      ms,
+      (t) => {
+        m.visible = site.visible = tower.visible = true;
+        const come = smooth(Math.min(1, t / 0.12)),
+          go = smooth(Math.min(1, Math.max(0, (t - 0.84) / 0.12)));
+        tower.scale.setScalar(Math.max(0.001, come * (1 - go)));
+        tower.rotation.y = start + Math.sin(t * 9) * 0.55 * (1 - t);
+        site.scale.set(1, Math.max(0.001, come * (1 - go)), 1);
+        // Each floor comes quickly, then rests.
+        const f = Math.min(1, Math.max(0, (t - 0.1) / 0.72)) * floors,
+          k = Math.floor(f);
+        cut.constant =
+          0.01 +
+          (Math.min(floors, k + smooth(Math.min(1, (f - k) / 0.6))) / floors) *
+            size.y *
+            1.02;
+        if (k > told && k < floors) {
+          told = k;
+          this.dust(
+            new Vector3(m.position.x, cut.constant, m.position.z),
+            big ? 9 : 6,
+            big ? 0.5 : 0.34,
+          );
+        }
+        // A proud jump when the scaffold is gone
+        const j = Math.max(0, (t - 0.9) / 0.1);
+        m.scale.y =
+          (size.y / (m.geometry.boundingBox!.max.y || 1)) *
+          (1 + Math.sin(j * Math.PI) * 0.12);
+      },
+      () => {
+        m.material = whole;
+        part.dispose();
+        this.world.remove(site, tower);
+        if (this.gone) return;
+        const [x, z] = [m.position.x, m.position.z];
+        for (let n = 0; n < (big ? 4 : 1); n++)
+          this.burst(
+            new Vector3(x, size.y + 0.15 + n * 0.1, z),
+            ["#ffe08a", "#ff9db0", "#8ff0c8", "#9fd0ff"][n],
+            big ? 46 : 30,
+            big ? 1.5 : 1,
+            900,
+            0.8,
+            n * 130,
+          );
+      },
+      wait,
+    );
+  }
+  // Brown puffs close to the ground
+  private dust(at: Vector3, n: number, wide: number, wait = 0) {
+    if (this.calm || this.level > 1) return;
+    for (let i = 0; i < n; i++) {
+      const m = new SpriteMaterial({
+          map: this.soft,
+          color: i % 2 ? "#d9bf9b" : "#f1e3cc",
+          transparent: true,
+          depthWrite: false,
+          opacity: 0,
+        }),
+        p = new Sprite(m),
+        a = (i / n) * Math.PI * 2 + Math.random(),
+        far = wide * (0.6 + Math.random() * 0.5),
+        y = at.y + 0.04;
+      this.world.add(p);
+      this.tween(
+        620 + Math.random() * 320,
+        (t) => {
+          const f = 1 - (1 - t) ** 2;
+          p.position.set(
+            at.x + Math.cos(a) * far * f,
+            y + f * 0.16,
+            at.z + Math.sin(a) * far * f,
+          );
+          p.scale.setScalar(0.1 + f * 0.26);
+          m.opacity = (1 - t) * 0.75;
+        },
+        () => {
+          this.world.remove(p);
+          m.dispose();
+        },
+        wait,
+      );
+    }
   }
   play(e: Happening) {
     if (this.calm) {
@@ -738,6 +1378,12 @@ export class TycoonScene {
             [ax, az] = k ? lane(at(k)) : [from.x, from.z],
             [bx, bz] = lane(at(k + 1));
           this.focus = at(k + 1);
+          // Look where it goes.
+          const face = g.children[1],
+            want = Math.atan2(bx - ax, bz - az);
+          let off = want - face.rotation.y;
+          off = Math.atan2(Math.sin(off), Math.cos(off));
+          face.rotation.y += off * 0.3;
           g.position.set(
             ax + (bx - ax) * smooth(f),
             Math.sin(f * Math.PI) * 0.42,
@@ -749,10 +1395,32 @@ export class TycoonScene {
           g.scale.setScalar(1.25);
           this.busy.delete(e.id);
           this.arrange();
+          const face = g.children[1],
+            was = face.rotation.y,
+            off = Math.atan2(Math.sin(0.5 - was), Math.cos(0.5 - was));
+          this.tween(420, (t) => (face.rotation.y = was + off * smooth(t)));
+          this.dust(g.position, 7, 0.45);
         },
       );
     } else if (e.kind === "jam") this.focus = 8;
-    else if (e.kind === "pay") {
+    else if (e.kind === "card") {
+      // The envelopes or the cup of sticks shake where the piece stands.
+      const at = this.view.seats.find((v) => v.id === e.id)?.at ?? 0,
+        m = this.marks[at];
+      if (cells[at].kind === "luck")
+        this.tween(
+          1100,
+          (t) => {
+            const k = Math.sin(t * Math.PI);
+            m.rotation.z = Math.sin(t * 38) * 0.09 * k;
+            m.position.y = k * 0.22;
+          },
+          () => {
+            m.rotation.z = m.position.y = 0;
+            this.spark(at, e.deck ? "#ffd98a" : "#ff8d92");
+          },
+        );
+    } else if (e.kind === "pay") {
       this.coins(this.where(e.id), e.to ? this.where(e.to) : new Vector3());
       this.note("−" + money(e.amount), "#ff8d92", this.where(e.id));
       if (e.to)
@@ -763,9 +1431,8 @@ export class TycoonScene {
     } else if (e.kind === "buy") {
       this.note("−" + money(cells[e.cell].price!), "#ff8d92", this.where(e.id));
       this.spark(e.cell, teams[this.team(e.id)]);
-    } else if (e.kind === "build")
-      setTimeout(() => this.spark(e.cell, "#ffe08a"), 450);
-    else if (e.kind === "trade") this.coins(this.where(e.id), this.where(e.to));
+    } else if (e.kind === "trade")
+      this.coins(this.where(e.id), this.where(e.to));
     else if (e.kind === "out" && g) {
       const s = g.scale.x;
       this.busy.add(e.id);
@@ -788,7 +1455,7 @@ export class TycoonScene {
       d.quaternion
         .setFromAxisAngle(Y, i ? 0.35 : -0.25)
         .multiply(turnUp(dice[i]));
-      d.position.set(i ? 0.62 : -0.62, 0.4, 0.2);
+      d.position.set(i ? 0.62 : -0.62, deck + 0.4, 0.2);
     });
     this.renderer.shadowMap.needsUpdate = true;
     this.wake();
@@ -803,7 +1470,7 @@ export class TycoonScene {
           0.3 + Math.random() * 0.5,
           i ? -0.7 : 0.6,
         ).normalize(),
-        from = new Vector3(i ? 2.6 : 1.2, 0, 3.6),
+        from = new Vector3(i ? 2.5 : 1.1, 0, 3.4),
         to = new Vector3(i ? 0.62 : -0.62, 0, 0.2),
         q = new Quaternion();
       this.tween(1000 + i * 90, (t) => {
@@ -811,17 +1478,20 @@ export class TycoonScene {
         d.quaternion.copy(q.setFromAxisAngle(axis, left * 15)).multiply(end);
         d.position.lerpVectors(from, to, 1 - left);
         // Three bounces, each one lower.
-        d.position.y = 0.4 + Math.abs(Math.cos(t * Math.PI * 2.5)) * left * 2.4;
+        d.position.y =
+          deck + 0.4 + Math.abs(Math.cos(t * Math.PI * 2.5)) * left * 2.4;
         if (t < 1) d.position.y += Math.min(1, left * 9) * 0.22;
       });
     });
   }
   private coins(from: Vector3, to: Vector3) {
     const g = new CylinderGeometry(0.13, 0.13, 0.04, 14),
-      m = new MeshLambertMaterial({
+      m = new MeshStandardMaterial({
         color: "#ffc93c",
-        emissive: "#a86400",
+        emissive: "#8a5200",
         emissiveIntensity: 0.5,
+        metalness: 0.7,
+        roughness: 0.25,
       });
     for (let i = 0; i < 8; i++) {
       const c = new Mesh(g, m);
@@ -906,7 +1576,8 @@ export class TycoonScene {
     g.setAttribute("position", new BufferAttribute(list, 3));
     const m = new PointsMaterial({
         color,
-        size: 0.22,
+        map: this.soft,
+        size: 0.26,
         transparent: true,
         depthWrite: false,
         blending: AdditiveBlending,
@@ -950,7 +1621,7 @@ export class TycoonScene {
     this.busy.add(id);
     this.tween(900, (t) => {
       g.position.lerpVectors(from, new Vector3(0, 0, 0.4), smooth(t));
-      g.position.y = Math.sin(t * Math.PI) * 2.4;
+      g.position.y = deck * smooth(t) + Math.sin(t * Math.PI) * 2.4;
       g.scale.setScalar(1.25 + 3 * smooth(t));
     });
     this.tween(3600, (t) => (g.rotation.y = t * Math.PI * 4), undefined, 900);
@@ -996,12 +1667,48 @@ export class TycoonScene {
     this.wake();
   }
   // Still pictures of the models, for the flat board and the cards.
-  static portraits() {
+  static async portraits() {
+    const kit = await Kit.load();
     const names = [
-        ...cells.map((_, i) => nameOf(i)),
-        ...[0, 1, 2, 3, 4, 5].map((i) => "p" + i),
-        "house",
-        "hotel",
+        ...cells.map((_, i) => () => {
+          const [w, d] = i & 7 ? [1, 0.92] : [2.2, 1.5],
+            g = kit.place(i, w, d);
+          if (i === 8)
+            [
+              ["taxi", -0.5, 0.35, 0.5, 100],
+              ["bus", 0.35, 0.3, 0.72, 0],
+              ["car", -0.2, -0.3, 0.5, 70],
+              ["van", 0.55, -0.35, 0.5, 10],
+              ["scooter", -0.8, -0.1, 0.32, 20],
+            ].forEach((v) => {
+              const [n, x, z, s, t] = v as [
+                  string,
+                  number,
+                  number,
+                  number,
+                  number,
+                ],
+                m = kit.mesh(n, s);
+              m.position.set(x, 0.05, z);
+              m.rotation.y = (t * Math.PI) / 180;
+              g.add(m);
+            });
+          return g;
+        }),
+        ...figures.map(([n, , turn]) => () => {
+          const g = new Group(),
+            m = kit.mesh(n);
+          m.rotation.y = turn + 0.6;
+          g.add(m);
+          return g;
+        }),
+        ...["house", "hotel"].map((n) => () => {
+          const g = new Group(),
+            m = kit.mesh(n);
+          m.rotation.y = n === "hotel" ? 0.3 : 0.45;
+          g.add(m);
+          return g;
+        }),
       ],
       px = 200,
       r = new WebGLRenderer({
@@ -1013,17 +1720,34 @@ export class TycoonScene {
     out.width = px * 8;
     out.height = px * 5;
     r.setSize(px * 2, px * 2);
-    const c = new PerspectiveCamera(24, 1, 0.1, 30),
-      solid = new MeshLambertMaterial({ vertexColors: true });
+    r.toneMapping = NeutralToneMapping;
+    r.shadowMap.enabled = true;
+    const env = new PMREMGenerator(r).fromScene(
+      new RoomEnvironment(),
+      0.04,
+    ).texture;
+    const c = new PerspectiveCamera(24, 1, 0.1, 30);
     names.forEach((n, i) => {
       const w = new World(),
-        m = new Mesh(model(n), solid),
-        sun = new DirectionalLight("#fff1d6", 2.5);
+        m = n(),
+        sun = new DirectionalLight("#fff0d8", 2.9);
+      w.environment = env;
+      w.environmentIntensity = 0.5;
       sun.position.set(-3, 6, 4);
-      w.add(m, sun, new HemisphereLight("#fff", "#c98a6a", 2.1));
-      m.geometry.computeBoundingSphere();
-      const b = m.geometry.boundingSphere!,
-        d = b.radius / Math.sin((12 * Math.PI) / 180) / 1.1;
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      Object.assign(sun.shadow.camera, {
+        left: -2,
+        right: 2,
+        top: 2,
+        bottom: -2,
+      });
+      sun.shadow.normalBias = 0.02;
+      w.add(m, sun, new HemisphereLight("#eaf3ff", "#c98a6a", 0.9));
+      const b = new Box3().setFromObject(m).getBoundingSphere(new Sphere()),
+        d =
+          (b.radius / Math.sin((12 * Math.PI) / 180)) *
+          (i < 32 ? (i & 7 ? 0.84 : 0.92) : 0.88);
       c.position.set(b.center.x, b.center.y + d * 0.42, b.center.z + d * 0.9);
       c.lookAt(b.center);
       r.render(w, c);
@@ -1048,10 +1772,13 @@ export class TycoonScene {
       if (!m.geometry) return;
       m.geometry.dispose();
       for (const v of [m.material].flat()) {
-        (v as MeshLambertMaterial).map?.dispose();
+        (v as MeshStandardMaterial).map?.dispose();
         v.dispose();
       }
     });
+    this.soft.dispose();
+    this.kit?.water.normalMap!.dispose();
+    this.world.environment?.dispose();
     this.sun.shadow.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

@@ -182,6 +182,8 @@ type Fresh = Happening extends infer H
     ? Omit<H, "seq">
     : never
   : never;
+// The crane and the scaffold come and go.
+export const buildTime = 2400;
 export const lasts = (e: Happening) =>
   e.kind === "dice"
     ? 1150
@@ -192,7 +194,7 @@ export const lasts = (e: Happening) =>
         : e.kind === "jam" || e.kind === "out"
           ? 1300
           : e.kind === "build"
-            ? 1100
+            ? buildTime
             : 850;
 // Long trips from a card go faster.
 export const walkTime = (steps: number) => (Math.abs(steps) > 12 ? 90 : 190);
