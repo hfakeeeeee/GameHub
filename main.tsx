@@ -22,6 +22,7 @@ import "./style.css";
 import { avatars } from "./shared";
 
 import { useRoom, initialCode } from "./connection";
+import { tune, tunes } from "./sounds";
 
 import { GuideBook, Preview, type Info } from "./Guide";
 const games: Info[] = [
@@ -68,7 +69,10 @@ const games: Info[] = [
   {
     title: "Cờ tỉ phú",
     people: "2–6",
-    about: "Khám phá bản đồ văn phòng, giao dịch và tích lũy tài sản.",
+    about: "Du lịch ba miền, mua danh thắng, xây khách sạn và thu tiền thuê.",
+    time: "15, 25 hoặc 40 phút",
+    coins: "Về sau trả 2 đến 10 xu",
+    game: "tycoon",
   },
 ];
 const art = (i: number) => ({
@@ -117,9 +121,10 @@ function App() {
   const [filter, select] = useState(0);
   const [sound, toggle] = useState(localStorage.sound !== "off");
   const audio = useRef<AudioContext | null>(null);
-  function beep(kind = "click") {
+  function beep(kind = "click", count = 1) {
     if (!sound || !window.AudioContext) return;
     const a = (audio.current ??= new AudioContext());
+    if (kind in tunes) return tune(a, kind, count);
     const osc = a.createOscillator(),
       g = a.createGain();
     const hz =
@@ -321,9 +326,11 @@ function App() {
                       ? "Khi đã chốt đặt xu, rời bàn vẫn tính thắng thua. Máy sẽ tự chơi phần còn lại."
                       : r.data?.state.game === "horse"
                         ? "Nếu rời giữa ván, máy đi tiếp thay bạn và bạn bị trừ xu như người về cuối. Ván có máy chơi cùng thì không trừ xu."
-                        : r.data?.state.game === "dice"
-                          ? "Bạn sẽ rời bàn xúc xắc."
-                          : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
+                        : r.data?.state.game === "tycoon"
+                          ? "Nếu rời giữa ván, máy chơi thay bạn và bạn bị trừ xu như người về cuối. Ván có máy chơi cùng thì không trừ xu."
+                          : r.data?.state.game === "dice"
+                            ? "Bạn sẽ rời bàn xúc xắc."
+                            : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
               </p>
               <button
                 className="primary"
@@ -346,6 +353,7 @@ function App() {
                         loto: "loto",
                         poker: "poker",
                         horse: "horse",
+                        tycoon: "tycoon",
                         blackjack: r.data.state.bjMode ?? "international",
                       } as const
                     )[r.data.state.game]
@@ -401,6 +409,7 @@ function App() {
                     <option value="loto">Lô tô</option>
                     <option value="blackjack">Blackjack</option>
                     <option value="horse">Cờ cá ngựa</option>
+                    <option value="tycoon">Cờ tỉ phú</option>
                     <option value="poker">Poker</option>
                     <option value="dice">Tung xúc xắc · Chơi thử</option>
                   </select>

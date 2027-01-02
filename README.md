@@ -14,7 +14,7 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 - Trong phòng chờ, chủ phòng được khóa phòng, mời người chơi ra và chuyển quyền. Khung chat giữ 30 tin nhắn gần nhất trong phòng. Tối đa 4 tin trong 5 giây mỗi ghế.
 - Tung xúc xắc là vòng thử kết nối tùy chọn trong mục Tạo phòng.
 - Sau khi mất kết nối, tải lại cùng tab để lấy lại ghế trong 90 giây. Khi người chơi rời hẳn hoặc hết hạn giữ ghế trong ván Tiến lên, máy tiếp quản ghế đó. Quyền chủ phòng chuyển cho người thật còn lại, ưu tiên người đang kết nối. Phòng được dọn khi không còn người thật.
-- Cờ tỉ phú mới có thẻ giới thiệu.
+- Cờ tỉ phú cho 2–6 người, bàn 3D với 18 danh thắng Việt Nam.
 - Bấm một trò ở trang chủ để xem giới thiệu kèm hướng dẫn từng bước, hoặc nút dấu hỏi để xem hướng dẫn mọi trò. Hình minh họa vẽ bằng chính lá bài và bàn cờ của trò chơi, nằm trong `Guide.tsx`. Đổi luật thì sửa cả tệp này. `npm run test:guide` mở mọi bước ở 5 cỡ màn hình để chắc không phải cuộn.
 
 ## Ví xu
@@ -64,6 +64,18 @@ Texas Hold’em No Limit cho 2–9 người thật, cược bằng ví xu GameHu
 - Hạng nhì, ba, tư trả người thắng 2, 4, 6 xu. Bàn có máy từ đầu thì không tính xu và không lên bảng xếp hạng. Rời giữa ván thì máy đi thay và người rời trả như hạng bét.
 - Mỗi lượt có 15 giây, hết giờ máy tung và đi giúp. Xúc xắc do máy chủ tung.
 - Chạy `npm run test:horse` để kiểm tra luật. `npm run test:horse:ui` cần Worker và Vite local, `npm run test:horse:wallet` cần thêm nhánh Neon development và chạy khoảng 3 phút.
+
+## Cờ tỉ phú
+
+2–6 người, thêm được máy. Chủ phòng chọn ván khoảng 15, 25 (mặc định) hoặc 40 phút.
+
+- Mỗi người có 1,5 tỉ tiền trong bàn, chỉ dùng trong ván. Tung hai xúc xắc và đi theo chiều kim đồng hồ quanh 32 ô. Qua ô Xuất phát lĩnh 200tr. Ra đôi thì tung thêm, ba lần đôi liên tiếp thì kẹt xe.
+- Dừng ở đất trống thì được mua hoặc bỏ qua. Quay lại đất của mình thì được xây 1–4 nhà, có đủ 4 nhà từ trước thì xây khách sạn. Có đủ 3 ô một vùng thì tiền thuê gấp đôi. Bốn ga tính tiền vé theo số ga đang có.
+- Trước khi tung, mỗi lượt được đề nghị trao đổi đất kèm tiền 2 lần, chỉ với đất chưa xây.
+- Thiếu tiền trả nợ thì bán nhà, bán đất cho ngân hàng bằng nửa giá. Bán hết vẫn thiếu thì phá sản, đất về ngân hàng.
+- Hết giờ thì chơi nốt vòng đang dở rồi xếp hạng theo tổng tài sản. Hạng nhì tới hạng sáu trả người nhất 2, 4, 6, 8, 10 xu. Bàn có máy từ đầu thì không tính xu. Rời giữa ván thì máy chơi thay và người rời trả như hạng bét.
+- Bàn 3D dùng Three.js, chỉ tải khi vào ván. Mô hình nằm trong `tycoon-models.ts`. Máy yếu tự giảm độ nét và bóng đổ, máy không có WebGL dùng bàn phẳng. Người chơi cũng tự chuyển được giữa 3D và phẳng. `public/tycoon.webp` là ảnh chụp các mô hình, tạo bằng `TycoonScene.portraits()`.
+- `npm run test:tycoon` kiểm tra luật. `npm run test:tycoon:ui` cần Worker và Vite local, `npm run test:tycoon:wallet` cần thêm nhánh Neon development.
 
 ## Lô tô
 

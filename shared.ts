@@ -5,6 +5,7 @@ export const boards = {
   blackjack: "Blackjack",
   poker: "Poker",
   "ca-ngua": "Cờ cá ngựa",
+  "co-ti-phu": "Cờ tỉ phú",
   memory: "Lật hình Tết",
 };
 export type Board = keyof typeof boards;
@@ -95,7 +96,7 @@ export type State = {
   seq: number;
   chat: { id: string; name: string; text: string; at: number }[];
 
-  game: "cards" | "dice" | "loto" | "blackjack" | "poker" | "horse";
+  game: "cards" | "dice" | "loto" | "blackjack" | "poker" | "horse" | "tycoon";
   walletMessage?: string;
   bjMode?: "vn" | "international";
   bj?: import("./blackjack").Blackjack;
@@ -103,6 +104,9 @@ export type State = {
   // Horses per player, chosen in the lobby.
   horses?: 2 | 4;
   horse?: import("./horse").Horse;
+  // Minutes of play, chosen in the lobby.
+  minutes?: 15 | 25 | 40;
+  ty?: import("./tycoon").Tycoon;
   loto?: import("./loto").Loto;
   active: string;
   first: number | null;
@@ -123,7 +127,7 @@ export const minBet = 2;
 export const betting = (game: State["game"]) =>
   game === "blackjack" || game === "poker";
 export const seatLimit = (game: State["game"]) =>
-  ({ cards: 4, dice: 4, loto: 100, blackjack: 7, poker: 9, horse: 4 })[game];
+  ({ cards: 4, dice: 4, loto: 100, blackjack: 7, poker: 9, horse: 4, tycoon: 6 })[game];
 export function walletIssue(s: State) {
   if (!betting(s.game)) return "";
   if (s.walletMessage !== undefined) return s.walletMessage;

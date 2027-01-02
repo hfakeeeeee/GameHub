@@ -53,7 +53,7 @@ const sizes = [
               out.push("scene " + box(".gScene").height);
             const s = box(".gStage");
             for (const c of el(".gStage").querySelectorAll(
-              ".gCards > div, .gTag, .gSeats > div, .gTicket, .gPress, .gRow > small, .gBall, .hsBoard, .hsDie",
+              ".gCards > div, .gTag, .gSeats > div, .gTicket, .gPress, .gRow > small, .gBall, .hsBoard, .hsDie, .tyFlat",
             )) {
               const r = c.getBoundingClientRect();
               if (
@@ -81,7 +81,7 @@ const sizes = [
         }
       }
     };
-    const games = ["cards", "loto", "vn", "horse", "poker"];
+    const games = ["cards", "loto", "vn", "horse", "poker", "tycoon"];
     for (const [i, name] of games.entries()) {
       await p.locator(".tile").nth(i).click();
       const box = await p

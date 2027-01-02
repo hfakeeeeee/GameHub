@@ -626,3 +626,12 @@ dialog .gAbout .primary {
     min-height: 32px;
   }
 }
+.gLine .tyFlat {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  height: 100%;
+}
+.gLine .tySheet {
+  width: max(100cqw, 100cqh);
+}

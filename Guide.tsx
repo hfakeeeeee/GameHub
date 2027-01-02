@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { Face } from "./Face";
 import { Die, HorseBoard } from "./HorseBoard";
+import { FlatBoard } from "./TycoonBoard";
+import { tycoonStake } from "./tycoon";
 import { Picture } from "./Bonus";
 import { ranks, suits } from "./cards";
 import { claimTime } from "./loto";
@@ -950,7 +952,189 @@ const memory: Step[] = [
     ),
   },
 ];
-const guides = { cards, loto, vn, international, poker, horse, memory };
+const trip = (
+  at: number[],
+  own: Record<number, [number, number] | undefined> = {},
+  out = -1,
+) => ({
+  seats: at.map((v, i) => ({
+    id: String(i),
+    piece: [0, 3, 4][i],
+    at: v,
+    out: i === out,
+  })),
+  own: Object.fromEntries(
+    Object.entries(own).map(([c, v]) => [
+      c,
+      { id: String(v![0]), level: v![1] },
+    ]),
+  ),
+});
+const tycoon: Step[] = [
+  {
+    title: "Du lịch ba miền, gom thật nhiều đất",
+    text: "Mỗi người có 1,5 tỉ. Lần lượt tung hai xúc xắc và đi theo chiều kim đồng hồ. Hết giờ, ai có nhiều tiền và tài sản nhất thì thắng. Phá sản thì bị loại.",
+    frames: 4,
+    pace: 1700,
+    scene: (f) => (
+      <FlatBoard
+        look={trip([[0, 5, 11, 18][f], [0, 0, 7, 7][f]], {
+          ...(f > 0 && { 5: [0, 0] }),
+          ...(f > 1 && { 7: [1, 0], 11: [0, 0] }),
+          ...(f > 2 && { 18: [0, 0] }),
+        })}
+      />
+    ),
+  },
+  {
+    title: "Dừng ở đất trống thì được mua",
+    text: "Mua xong, ô đất có viền màu của bạn. Không muốn mua thì bỏ qua, người đến sau vẫn mua được. Nhà ga cũng mua được.",
+    frames: 3,
+    pace: 1600,
+    scene: (f) => (
+      <div className="gLine wide">
+        <FlatBoard
+          crop={[6, 2.2]}
+          look={trip([f ? 6 : 4], f > 1 ? { 6: [0, 0] } : {})}
+        />
+        <Tag tone={f > 1 ? "good" : undefined}>
+          {["Đi 2 ô", "Giá 110tr", "Đã mua"][f]}
+        </Tag>
+      </div>
+    ),
+  },
+  {
+    title: "Quay lại đất mình để xây nhà",
+    text: "Mỗi lần dừng ở đất của mình được xây một hay nhiều nhà, tối đa 4. Có đủ 4 nhà, lần ghé sau được xây khách sạn.",
+    frames: 4,
+    pace: 1500,
+    scene: (f) => (
+      <div className="gLine wide">
+        <FlatBoard
+          crop={[25, 2.2]}
+          look={trip([f ? 25 : 22], { 25: [0, [0, 2, 4, 5][f]] })}
+        />
+        <Tag tone={f ? "good" : undefined}>
+          {["Đất của bạn", "2 nhà", "4 nhà", "Khách sạn"][f]}
+        </Tag>
+      </div>
+    ),
+  },
+  {
+    title: "Ghé đất người khác thì trả tiền thuê",
+    text: "Càng nhiều nhà, tiền thuê càng cao. Có đủ 3 ô cùng vùng thì tiền thuê gấp đôi. Ga thì càng nhiều ga, vé càng đắt.",
+    frames: 3,
+    pace: 1700,
+    scene: (f) => (
+      <div className="gLine wide">
+        <FlatBoard
+          crop={[17, 2.2]}
+          look={trip([0, f ? 18 : 15], {
+            17: [0, 0],
+            18: [0, 2],
+            ...(f > 1 && { 21: [0, 0] }),
+          })}
+        />
+        <Tag tone={f ? "bad" : undefined}>
+          {["Đất có 2 nhà", "Trả 285tr", "Đủ vùng: 570tr"][f]}
+        </Tag>
+      </div>
+    ),
+  },
+  {
+    title: "Tung ra đôi và ô Kẹt xe",
+    text: "Ra đôi thì được tung thêm, nhưng ba lần đôi liên tiếp là bị kẹt xe. Muốn thoát: tung ra đôi, trả 50tr, hoặc dùng thẻ. Sau ba lần tung thì phải trả 50tr.",
+    frames: 4,
+    pace: 1400,
+    scene: (f) => (
+      <div className="gLine wide">
+        <div className="gCol">
+          <Pair
+            key={f}
+            dice={
+              [
+                [3, 3],
+                [5, 5],
+                [2, 2],
+                [4, 4],
+              ][f]
+            }
+            rolling
+          />
+          <Tag tone={f === 2 ? "bad" : "good"}>
+            {["Tung thêm", "Tung thêm", "Kẹt xe", "Ra đôi, thoát"][f]}
+          </Tag>
+        </div>
+        <FlatBoard crop={[8, 2]} look={trip([[2, 12, 8, 16][f]])} />
+      </div>
+    ),
+  },
+  {
+    title: "Lì xì, xin xăm và lương",
+    text: "Lì xì thường là được tiền. Xin xăm thì hên xui. Tiền điện và Sắm Tết phải trả. Mỗi lần qua ô Xuất phát lĩnh 200tr.",
+    frames: 4,
+    pace: 1600,
+    scene: (f) => (
+      <div className="gLine wide">
+        <FlatBoard
+          crop={[[3, 26, 10, 0][f], 2.2]}
+          look={trip([[3, 26, 10, 0][f]])}
+        />
+        <Tag tone={f === 0 || f === 3 ? "good" : "bad"}>
+          {["Được 100tr", "Trả 50tr", "Trả 100tr", "Lĩnh 200tr"][f]}
+        </Tag>
+      </div>
+    ),
+  },
+  {
+    title: "Trao đổi đất và khi hết tiền",
+    text: "Trước khi tung, bạn có thể đề nghị đổi đất kèm tiền với người khác. Thiếu tiền trả nợ thì bán nhà, bán đất cho ngân hàng bằng nửa giá. Bán hết vẫn thiếu là phá sản.",
+    frames: 2,
+    pace: 1900,
+    scene: (f) => (
+      <div className="gLine wide">
+        <FlatBoard
+          crop={[14, 1.8]}
+          look={trip([12, 16], {
+            11: [0, 0],
+            14: [f ? 0 : 1, 0],
+            15: [0, 0],
+            12: [f ? 1 : 0, 0],
+          })}
+        />
+        <Tag tone={f ? "good" : undefined}>
+          {f ? "Đủ vùng Duyên hải" : "Đổi ga lấy đất"}
+        </Tag>
+      </div>
+    ),
+  },
+  {
+    title: "Tính xu",
+    text: `Tiền trong bàn chỉ dùng trong ván. Cuối ván, người thứ nhì trả ${tycoonStake} xu cho người nhất, mỗi hạng sau trả thêm ${tycoonStake} xu. Có máy chơi cùng thì không tính xu.`,
+    frames: 2,
+    pace: 1900,
+    scene: (f) => (
+      <Seats
+        list={[
+          ["🦊", "Nhất", f ? "+12 xu" : "4,2 tỉ", f ? "good" : ""],
+          ["🐼", "Nhì", f ? "−2 xu" : "3,1 tỉ", f ? "bad" : ""],
+          ["🐯", "Ba", f ? "−4 xu" : "1,9 tỉ", f ? "bad" : ""],
+          ["🐸", "Tư", f ? "−6 xu" : "Phá sản", f ? "bad" : ""],
+        ]}
+      />
+    ),
+  },
+];
+const guides = {
+  cards,
+  loto,
+  vn,
+  international,
+  poker,
+  horse,
+  tycoon,
+  memory,
+};
 export type GuideId = keyof typeof guides;
 
 export function Guide({ id }: { id: GuideId }) {
@@ -1087,6 +1271,7 @@ export function GuideBook({ start = "cards" }: { start?: GuideId }) {
           ["international", "Blackjack"],
           ["poker", "Poker"],
           ["horse", "Cá ngựa"],
+          ["tycoon", "Tỉ phú"],
           ["memory", "Lật hình"],
         ]}
       />

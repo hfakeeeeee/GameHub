@@ -8,7 +8,7 @@ export type Reward = {
   earned: number;
 };
 export type Settlement = {
-  game?: "loto" | "tien-len" | "blackjack" | "poker" | "ca-ngua";
+  game?: "loto" | "tien-len" | "blackjack" | "poker" | "ca-ngua" | "co-ti-phu";
   hold?: string;
   match: string;
   at: string;

@@ -34,7 +34,7 @@
 | Blackjack | 1–7 | Máy chia bài, rút, dừng, gấp đôi, tách đôi. Kiểm tra nhiều lá A, hòa và blackjack tự nhiên. |
 | Cờ cá ngựa | 2–4 | 2 hoặc 4 ngựa mỗi người, có máy, hạng sau trả xu cho người nhất. Kiểm tra lượt thưởng, chắn đường, đá quân và tình huống không có nước đi. |
 | Poker | 2–9 | Texas Hold’em No Limit, một bàn, cược bằng xu, tối đa 15 ván. Kiểm tra thứ tự hành động, all-in, pot phụ, chia hòa và người rời bàn. |
-| Cờ tỉ phú | 2–6 | Thiết kế riêng bản đồ văn phòng, địa điểm, sự kiện và luật tính điểm. Thử chế độ giới hạn số vòng, kiểm tra giao dịch và kết thúc đúng thời lượng giờ nghỉ. |
+| Cờ tỉ phú | 2–6 | Bàn 3D với 18 danh thắng ba miền, có máy, trao đổi đất, ván 15, 25 hoặc 40 phút, hạng sau trả xu cho người nhất. |
 
 Sau bản sự kiện, hoàn thiện từng trò qua một vòng kiểm thử luật và một buổi chơi thật trước khi mở công khai. Blackjack dùng lại bộ bài, Cá ngựa đặt nền cho bàn cờ. Poker và Cờ tỉ phú cần thêm thời gian kiểm thử các tình huống nhiều người.
 

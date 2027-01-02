@@ -19,6 +19,20 @@ import {
   startHorse,
 } from "./horse";
 import {
+  advanceTycoon,
+  answer,
+  build,
+  buyLand,
+  hurryTycoon,
+  leaveJam,
+  lengths,
+  offer,
+  rollTycoon,
+  sell,
+  startTycoon,
+  tycoonStake,
+} from "./tycoon";
+import {
   newShoe,
   holds,
   dealFunded,
@@ -123,8 +137,27 @@ type Data = {
   state: State;
   sessions: Record<string, string>;
 };
+const tycoonMoves: Record<
+  string,
+  (s: State, id: string, m: Record<string, unknown>) => boolean
+> = {
+  // Not passed on: the dice come from the server.
+  roll: (s, id) => rollTycoon(s, id),
+  buy: (s, id, m) => buyLand(s, id, m.yes),
+  build: (s, id, m) => build(s, id, m.count),
+  sell: (s, id, m) => sell(s, id, m.cell),
+  exit: (s, id, m) => leaveJam(s, id, m.how),
+  offer,
+  answer: (s, id, m) => answer(s, id, m.yes),
+};
 const ledger = (game: State["game"]) =>
-  game === "loto" ? "loto" : game === "horse" ? "ca-ngua" : "tien-len";
+  game === "loto"
+    ? "loto"
+    : game === "horse"
+      ? "ca-ngua"
+      : game === "tycoon"
+        ? "co-ti-phu"
+        : "tien-len";
 const initial = (): Data => ({
   shoe: [],
   slips: {},
@@ -341,7 +374,7 @@ export class Room {
     )
       return;
     this.data.recorded = s.round;
-    if (s.horse && !s.horse.coins) return;
+    if ((s.horse ?? s.ty)?.coins === false) return;
     const rows = s.players.flatMap((p) => {
       const account = this.data.accounts[p.id];
       return account && !p.bot
@@ -534,6 +567,7 @@ export class Room {
     delete this.s.bj;
     delete this.s.pk;
     delete this.s.horse;
+    delete this.s.ty;
     this.data.shoe = [];
     this.data.hands = {};
     this.data.slips = {};
@@ -564,7 +598,10 @@ export class Room {
           ? (p.place || s.players.length) - 1
           : s.horse?.coins
             ? stake * (s.players.length - 1)
-            : 0;
+            : s.ty?.coins
+              ? // Somebody who already went broke keeps that place.
+                tycoonStake * (s.players.length - (s.ty.seats[p.id].out || 1))
+              : 0;
     if (!cost) return;
     this.queue.push({
       game: ledger(s.game),
@@ -607,11 +644,12 @@ export class Room {
         s.players.find((v) => !v.bot && !v.away && v !== p)?.id ??
         s.players.find((v) => !v.bot && v !== p)?.id ??
         "";
-    if ((s.game === "cards" || s.horse) && s.phase !== "waiting") {
+    if ((s.game === "cards" || s.horse || s.ty) && s.phase !== "waiting") {
       p.bot = true;
       p.away = 0;
       p.ready = true;
-      if (s.active === id) {
+      if (s.ty) hurryTycoon(s, id);
+      else if (s.active === id) {
         if (s.horse) hurryHorse(s);
         else schedule(s);
       }
@@ -655,6 +693,7 @@ export class Room {
           finishLoto(s, this.data.slips);
         else draw(s, this.data.slips);
       } else if (s.horse) advanceHorse(s);
+      else if (s.ty) advanceTycoon(s);
       else if (s.game === "dice") this.roll();
       else
         play(
@@ -756,8 +795,8 @@ export class Room {
             ? (m.game as "blackjack" | "poker")
             : m.game === "loto"
               ? "loto"
-              : m.game === "horse"
-                ? "horse"
+              : m.game === "horse" || m.game === "tycoon"
+                ? (m.game as "horse" | "tycoon")
                 : m.game === "dice"
                   ? "dice"
                   : "cards";
@@ -1052,8 +1091,8 @@ export class Room {
       }
       if (
         m.action === "bot" &&
-        ["cards", "horse"].includes(s.game) &&
-        s.players.length < 4
+        ["cards", "horse", "tycoon"].includes(s.game) &&
+        s.players.length < seatLimit(s.game)
       ) {
         const i = Array.from({ length: 8 }, (_, i) => i).find(
           (i) => !s.players.some((v) => v.name === "Máy " + (i + 1)),
@@ -1064,6 +1103,12 @@ export class Room {
       if (m.action === "horses" && s.game === "horse") {
         if (m.count !== 2 && m.count !== 4) return fail("Số ngựa không hợp lệ");
         s.horses = m.count;
+        for (const v of s.players) v.ready = v.bot;
+        return this.save();
+      }
+      if (m.action === "minutes" && s.game === "tycoon") {
+        if (!lengths.includes(m.count)) return fail("Thời gian không hợp lệ");
+        s.minutes = m.count;
         for (const v of s.players) v.ready = v.bot;
         return this.save();
       }
@@ -1099,6 +1144,7 @@ export class Room {
         else this.startBlackjack();
       } else if (s.game === "loto") this.data.slips = startLoto(s);
       else if (s.game === "horse") startHorse(s);
+      else if (s.game === "tycoon") startTycoon(s);
       else if (s.game === "cards") this.data.hands = deal(s);
       else this.advance();
     } else if (s.horse && m.action === "roll") {
@@ -1106,6 +1152,9 @@ export class Room {
     } else if (s.horse && m.action === "move") {
       if (!moveHorse(s, id, m.piece, m.use))
         return fail("Ngựa này chưa đi được.");
+    } else if (s.ty && Object.hasOwn(tycoonMoves, m.action)) {
+      if (!tycoonMoves[m.action](s, id, m))
+        return fail("Chưa làm được việc này.");
     } else if (m.action === "play" && s.game === "cards") {
       if (!play(s, this.data.hands, p.id, m.cards))
         return fail("Nước bài không hợp lệ");

@@ -1,0 +1,605 @@
+.bj.ty {
+  flex-direction: row;
+  gap: 14px;
+  padding: 12px;
+  align-items: stretch;
+  background: radial-gradient(ellipse at 35% 40%, #4a2030, #190f1d 75%);
+}
+.tyField {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  container-type: size;
+}
+.tyHost,
+.tyFlat {
+  position: absolute;
+  inset: 0;
+}
+.tyHost canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.tyHost canvas:active {
+  cursor: grabbing;
+}
+.tyFlat {
+  display: grid;
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.tySheet {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  container-type: size;
+  transition: transform 0.5s;
+}
+.tySheet > canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.5cqw;
+}
+.tySheet span,
+.tyDice {
+  position: absolute;
+}
+.tyPic {
+  all: unset;
+  display: block;
+  flex: none;
+  width: 44px;
+  aspect-ratio: 1;
+  background-size: 800% 500%;
+  background-position: var(--x) var(--y);
+}
+.tySheet .tyPic {
+  width: 100%;
+}
+.tyToken {
+  border-radius: 50%;
+  border: 0.35cqw solid #fff;
+  box-shadow: 0 0.5cqw 1cqw #0008;
+  transition:
+    left 0.18s,
+    top 0.18s;
+  z-index: 2;
+}
+.tyOwner {
+  border: 0.7cqw solid;
+  border-radius: 0.7cqw;
+}
+.tyOwner b {
+  position: absolute;
+  top: -0.3cqw;
+  right: -0.3cqw;
+  width: 2.9cqw;
+  height: 2.9cqw;
+  display: grid;
+  place-items: center;
+  border-radius: 0.6cqw;
+  color: #1a1020;
+  font-size: 2.1cqw;
+}
+.tyChosen {
+  border: 0.9cqw solid #ffe14d;
+  border-radius: 0.7cqw;
+}
+.tyDice {
+  left: 50%;
+  top: 50%;
+  display: flex;
+  gap: 2cqw;
+  transform: translate(-50%, -50%);
+}
+.tyDice .hsDie {
+  width: 11cqw;
+}
+.tyView {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 6px;
+}
+.tyView button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: #1c1424cc;
+}
+.tyPeek {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  width: min(400px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 16px;
+  background: #fff6df;
+  color: #3a1a14;
+  box-shadow: 0 10px 34px #0009;
+  animation: enter 0.2s;
+}
+.tyPeek > button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+}
+.tyInfo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+}
+.tyInfo > .tyPic {
+  width: 64px;
+}
+.tyInfo > div {
+  padding-right: 40px;
+}
+.game .tyInfo h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.game .tyInfo small {
+  color: #7a4a35;
+}
+.tyInfo ul {
+  grid-column: 1 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.tyInfo ul.four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.tyInfo li {
+  display: grid;
+  justify-items: center;
+  align-content: space-between;
+  padding: 5px 2px;
+  border-radius: 9px;
+  background: #f1dfb5;
+  text-align: center;
+}
+.game .tyInfo li small {
+  font-size: 11px;
+  line-height: 1.15;
+}
+.tyInfo li strong {
+  font-size: clamp(12px, 3.6cqw, 14px);
+  white-space: nowrap;
+}
+.tyInfo li.on {
+  background: #a3211f;
+  color: #fff;
+}
+.game .tyInfo li.on small {
+  color: #ffe6c2;
+}
+.game .tyInfo p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 14px;
+  color: inherit;
+}
+.tyCard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(230px, 62cqw);
+  max-height: 100%;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 14px;
+  border-radius: 16px;
+  text-align: center;
+  color: #fff3d6;
+  background: linear-gradient(#c9302c, #8f141b);
+  border: 3px solid #f2c35a;
+  box-shadow: 0 16px 44px #000a;
+  transform: translate(-50%, -50%);
+  animation: tyFlip 0.5s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.tyCard.deck1 {
+  color: #3a1a14;
+  background: linear-gradient(#fff3d3, #efd699);
+}
+.tyCard .tyPic {
+  width: min(74px, 20cqh);
+}
+.tyCard strong {
+  font-size: 19px;
+}
+.tyCard b {
+  all: unset;
+  font-size: 22px;
+  font-weight: 900;
+}
+@keyframes tyFlip {
+  from {
+    transform: translate(-50%, 10%) rotateY(110deg) scale(0.5);
+    opacity: 0;
+  }
+}
+.tyPanel {
+  flex: 0 0 340px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tyPlayers {
+  display: grid;
+  gap: 7px;
+}
+.tyPlayer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 11px 5px 7px;
+  border-radius: 13px;
+  border: 2px solid;
+  background: #ffffff0d;
+}
+.tyPlayer:not(.turn) {
+  border-top-color: transparent !important;
+  border-right-color: transparent !important;
+  border-bottom-color: transparent !important;
+}
+.tyPlayer.turn {
+  background: #ffffff21;
+}
+.tyPlayer.out {
+  opacity: 0.5;
+}
+.tyPlayer .tyPic {
+  width: 40px;
+}
+.tyPlayer div {
+  flex: 1;
+  min-width: 0;
+}
+.tyPlayer strong,
+.tyPlayer small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tyPlayer b {
+  all: unset;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--yellow);
+  white-space: nowrap;
+  animation: tyPop 0.35s;
+}
+@keyframes tyPop {
+  40% {
+    transform: scale(1.2);
+  }
+}
+.tyTurn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  min-height: 104px;
+}
+.tyTurn > .tyPic {
+  width: 84px;
+  border-radius: 16px;
+  background-color: #ffffff12;
+}
+.tyTurn > div {
+  flex: 1;
+  min-width: 0;
+}
+.tyTurn strong {
+  font-size: 18px;
+}
+.tyTurn small {
+  display: block;
+  margin-top: 3px;
+}
+.tyTurn small svg {
+  vertical-align: -2px;
+}
+.tyOffer span {
+  font-size: 14px;
+}
+.tyOffer > span {
+  display: block;
+  margin-top: 3px;
+}
+.tyOffer b {
+  all: unset;
+  font-weight: 900;
+  color: var(--yellow);
+}
+.tyLand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 6px;
+  text-align: left;
+}
+.tyLand i {
+  all: unset;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+.tyActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-content: end;
+  min-height: 124px;
+}
+.tyActions button {
+  min-height: 56px;
+  padding: 6px 10px;
+}
+.tyActions button.primary:last-child:nth-child(odd),
+.tyActions button:only-child {
+  grid-column: 1 / -1;
+}
+.game .tyActions .primary small {
+  color: #3d3206;
+}
+.tyDrawer {
+  width: min(440px, 96%);
+  outline: 0;
+}
+.tyChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tyChips button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid transparent;
+}
+.tyChips button[aria-pressed="true"] {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+.tyChips p {
+  margin: 0;
+}
+.tyDeal {
+  display: grid;
+  gap: 12px;
+}
+.tyDeal fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.tyDeal legend {
+  margin-bottom: 6px;
+  font-weight: 800;
+}
+.tyDeal p {
+  margin: 0;
+  font-size: 14px;
+}
+.tyCash {
+  display: grid;
+  grid-template-columns: 1fr 1fr 2fr 1fr 1fr;
+  gap: 5px;
+}
+.tyCash button {
+  padding: 0;
+}
+.tyCash output {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+}
+.tyCash output small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tyMine {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tyMine > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tyMine > div > div {
+  flex: 1;
+  min-width: 0;
+}
+.tyMine small {
+  display: block;
+}
+.tyMine button {
+  padding: 6px 10px;
+  font-size: 14px;
+}
+.game .tyRegion h4 {
+  margin: 10px 0 5px;
+}
+.tyRegion button {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  padding: 6px 12px;
+}
+.tySwap {
+  width: 100%;
+  margin-bottom: 10px;
+}
+@media (min-width: 801px) {
+  .tySwap {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .bj.ty {
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+  }
+  .tyPanel {
+    flex: none;
+    gap: 6px;
+  }
+  .tyPlayers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .tyPlayer {
+    gap: 5px;
+    padding: 2px 7px 2px 4px;
+  }
+  .tyPlayer .tyPic {
+    width: 28px;
+  }
+  .tyPlayer strong {
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .game .tyPlayer small {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .tyPlayer b {
+    font-size: 14px;
+  }
+  .tyTurn {
+    min-height: 74px;
+    margin: 0;
+    gap: 8px;
+  }
+  .tyTurn > .tyPic {
+    width: 58px;
+  }
+  .tyTurn strong {
+    font-size: 16px;
+  }
+  .tyTurn small {
+    font-size: 13px;
+    margin-top: 1px;
+  }
+  .tyActions {
+    display: flex;
+    min-height: 50px;
+    gap: 5px;
+  }
+  .tyActions button {
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    padding: 4px;
+    gap: 5px;
+    font-size: 15px;
+    line-height: 1.15;
+  }
+  .tyActions button:has(small) {
+    flex-direction: column;
+    gap: 0;
+  }
+  .tyActions button:has(small) {
+    padding: 4px 1px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .tyActions button[aria-label] {
+    flex: 0 0 52px;
+  }
+  .tyActions button[aria-label] span {
+    display: none;
+  }
+  .tyView .tyMode {
+    display: none;
+  }
+  .tyPeek {
+    padding: 8px;
+  }
+  .tyInfo {
+    gap: 4px 8px;
+  }
+  .tyInfo > .tyPic {
+    width: 46px;
+  }
+  .game .tyInfo p {
+    font-size: 13px;
+  }
+  .shade .tyDrawer {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 801px) and (max-height: 760px) {
+  .tyPanel {
+    gap: 8px;
+  }
+  .tyPlayers:has(:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .tyPlayers:has(:nth-child(4)) .tyPlayer {
+    gap: 5px;
+    padding: 3px 8px 3px 4px;
+  }
+  .tyPlayers:has(:nth-child(4)) .tyPic {
+    width: 30px;
+  }
+  .tyPlayers:has(:nth-child(4)) strong {
+    font-size: 14px;
+  }
+  .game .tyPlayers:has(:nth-child(4)) small {
+    font-size: 12px;
+  }
+  .tyPlayers:has(:nth-child(4)) b {
+    font-size: 15px;
+  }
+  .tyTurn {
+    min-height: 84px;
+  }
+  .tyActions {
+    min-height: 104px;
+    gap: 6px;
+  }
+  .tyActions button {
+    min-height: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tySheet,
+  .tyToken {
+    transition: none;
+  }
+  .tyCard,
+  .tyPeek,
+  .tyPlayer b {
+    animation: none;
+  }
+}
