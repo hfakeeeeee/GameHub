@@ -23,6 +23,7 @@ import { avatars } from "./shared";
 
 import { useRoom, initialCode } from "./connection";
 
+import { BlackjackRules } from "./BlackjackTable";
 import { LotoRules } from "./Lottery";
 const games = [
   ["Tiến lên miền Nam", "2–4", "Đánh hết 13 lá bài trước đối thủ."],
@@ -31,7 +32,7 @@ const games = [
     "2–100",
     "Nghe hò lô tô, đặt hạt lên số được gọi và hô kinh khi đủ hàng.",
   ],
-  ["Blackjack", "1–7", "Rút hoặc dừng để tiến gần 21 điểm mà không vượt quá."],
+  ["Blackjack", "1–7", "Xì Dách Việt Nam hoặc Blackjack quốc tế."],
   ["Cờ cá ngựa", "2–4", "Tung xúc xắc, đưa cả đội ngựa về đích."],
   ["Poker", "2–9", "Texas Hold’em với chip miễn phí, đặt lại sau mỗi trận."],
   [
@@ -120,6 +121,7 @@ function App() {
   const [name, setName] = useState(localStorage.nickname || "");
   const [avatar, pick] = useState(Number(localStorage.avatar) || 0);
   const [code, type] = useState(initialCode);
+  const [bjMode, setBjMode] = useState("vn");
   const [game, choose] = useState("cards");
   const [index, info] = useState(0);
   const [filter, select] = useState(0);
@@ -171,6 +173,7 @@ function App() {
   };
   const create = () => {
     choose("cards");
+    setBjMode("vn");
     show("create");
   };
   const error = r.error && <p role="alert">{r.error}</p>;
@@ -292,8 +295,8 @@ function App() {
                   >
                     <div className="cover">
                       <div className="art" style={art(i)} />
-                      <span className={i > 1 ? "tag" : "tag live"}>
-                        {i > 1 ? "Sắp ra mắt" : "Chơi ngay"}
+                      <span className={i > 2 ? "tag" : "tag live"}>
+                        {i > 2 ? "Sắp ra mắt" : "Chơi ngay"}
                       </span>
                     </div>
                     <div className="desc">
@@ -322,9 +325,11 @@ function App() {
               <p>
                 {r.data?.state.game === "loto"
                   ? "Nếu rời giữa ván, bạn mất tờ đang chơi và số xu đã mua tờ."
-                  : r.data?.state.game === "dice"
-                    ? "Bạn sẽ rời bàn xúc xắc."
-                    : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
+                  : r.data?.state.game === "blackjack"
+                    ? "Khi đã chốt đặt xu, rời bàn vẫn tính thắng thua. Máy sẽ tự chơi phần còn lại."
+                    : r.data?.state.game === "dice"
+                      ? "Bạn sẽ rời bàn xúc xắc."
+                      : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
               </p>
               <button
                 className="primary"
@@ -343,13 +348,20 @@ function App() {
                 Tạo phòng rồi gửi liên kết, mã hoặc QR cho bạn bè. Khi mọi người
                 sẵn sàng, chủ phòng bắt đầu ván.
               </p>
-              {r.data?.state.game === "loto" ? (
+              {r.data?.state.game === "blackjack" ? (
+                <BlackjackRules mode={r.data.state.bjMode ?? "international"} />
+              ) : r.data?.state.game === "loto" ? (
                 <LotoRules />
               ) : (
                 <>
                   <h3>Tiến lên miền Nam</h3>
                   <Rules />
-                  {!r.data && <LotoRules />}
+                  {!r.data && (
+                    <>
+                      <LotoRules />
+                      <BlackjackRules />
+                    </>
+                  )}
                 </>
               )}
             </>
@@ -360,18 +372,25 @@ function App() {
               <p>
                 {games[index][1]} người · {games[index][2]}
               </p>
-              {index <= 1 ? (
+              {index <= 2 ? (
                 <>
                   <button
                     className="primary"
                     onClick={() => {
-                      choose(index === 1 ? "loto" : "cards");
+                      choose(["cards", "loto", "blackjack"][index]);
+                      setBjMode("vn");
                       show("create");
                     }}
                   >
                     Tạo phòng <ArrowRight />
                   </button>
-                  {index === 1 ? <LotoRules /> : <Rules />}
+                  {index === 2 ? (
+                    <BlackjackRules />
+                  ) : index === 1 ? (
+                    <LotoRules />
+                  ) : (
+                    <Rules />
+                  )}
                 </>
               ) : (
                 <strong>Sắp ra mắt</strong>
@@ -397,6 +416,7 @@ function App() {
                   name: name.trim(),
                   avatar,
                   game,
+                  bjMode,
                 });
               }}
             >
@@ -413,8 +433,29 @@ function App() {
                   <select value={game} onChange={(e) => choose(e.target.value)}>
                     <option value="cards">Tiến lên miền Nam</option>
                     <option value="loto">Lô tô</option>
+                    <option value="blackjack">Blackjack</option>
                     <option value="dice">Tung xúc xắc · Chơi thử</option>
                   </select>
+                </label>
+              )}
+              {modal === "create" && game === "blackjack" && (
+                <label>
+                  Luật chơi
+                  <select
+                    aria-label="Luật chơi"
+                    value={bjMode}
+                    onChange={(e) => setBjMode(e.target.value)}
+                  >
+                    <option value="vn">Xì Dách Việt Nam · 2–7 người</option>
+                    <option value="international">
+                      Blackjack quốc tế · 1–7 người
+                    </option>
+                  </select>
+                  <small>
+                    {bjMode === "vn"
+                      ? "Chủ phòng cầm cái trước, sau đó luân phiên."
+                      : "Máy cầm cái. Có thể chơi một mình."}
+                  </small>
                 </label>
               )}
               {modal === "join" && (

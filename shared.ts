@@ -2,6 +2,7 @@ export const boards = {
   all: "Tổng",
   "tien-len": "Tiến lên",
   loto: "Lô tô",
+  blackjack: "Blackjack",
   memory: "Lật hình Tết",
 };
 export type Board = keyof typeof boards;
@@ -90,7 +91,10 @@ export type State = {
   seq: number;
   chat: { id: string; name: string; text: string; at: number }[];
 
-  game: "cards" | "dice" | "loto";
+  game: "cards" | "dice" | "loto" | "blackjack";
+  walletMessage?: string;
+  bjMode?: "vn" | "international";
+  bj?: import("./blackjack").Blackjack;
   loto?: import("./loto").Loto;
   active: string;
   first: number | null;
@@ -106,9 +110,25 @@ export const avatars = ["🦊", "🐼", "🐯", "🐸", "🐵", "🐨", "🐱", 
 export function turn(s: State) {
   return s.players.find((p) => !p.roll);
 }
+export const minBet = 2;
+export function walletIssue(s: State) {
+  if (s.game !== "blackjack") return "";
+  if (s.walletMessage !== undefined) return s.walletMessage;
+  const ready = s.players.filter((p) => p.coins >= minBet);
+  if (!ready.length)
+    return "Cần ít nhất 2 xu. Điểm danh hoặc lật hình ở trang chủ để nhận xu.";
+  if (s.bjMode === "vn") {
+    if (ready.length < 2) return "Cần 2 người có ít nhất 2 xu mỗi người.";
+    const required = (ready.length - 1) * minBet;
+    if (!ready.some((p) => p.coins >= required))
+      return "Cần một người có ít nhất " + required + " xu để cầm cái.";
+  }
+  return "";
+}
 export function canStart(s: State) {
+  if (walletIssue(s)) return false;
   return (
-    s.players.length >= 2 &&
+    s.players.length >= (s.game === "blackjack" && s.bjMode !== "vn" ? 1 : 2) &&
     s.players.every((p) => !p.away && (p.id === s.host || p.ready))
   );
 }

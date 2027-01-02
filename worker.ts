@@ -1,4 +1,14 @@
 import {
+  holds,
+  dealFunded,
+  begin,
+  bet,
+  move,
+  view,
+  advanceBlackjack,
+  removeSeat,
+} from "./blackjack";
+import {
   settings,
   speeds,
   callEndsAt,
@@ -19,12 +29,14 @@ import {
   defaults,
   wallet,
   frames,
+  walletIssue,
   canStart,
   turn,
   type State,
 } from "./shared";
 import {
   guestHash,
+  reserveBlackjack,
   loadProfile,
   settle,
   equip,
@@ -79,6 +91,8 @@ export default {
 };
 type Account = { hash: string; games: number; wins: number; points: number };
 type Data = {
+  funding?: { hold: string; match: string; ids: string[] };
+  shoe: number[];
   slips: Slips;
   accounts: Record<string, Account>;
   recorded: number;
@@ -87,6 +101,7 @@ type Data = {
   sessions: Record<string, string>;
 };
 const initial = (): Data => ({
+  shoe: [],
   slips: {},
   accounts: {},
   recorded: 0,
@@ -139,6 +154,12 @@ export class Room {
       this.queue = (await ctx.storage.get<Settlement[]>("settlements")) ?? [];
       // Preserve sessions and hands when a pre-upgrade room wakes up.
       const s = this.s;
+      // Old xu rooms never had wallets. Never convert their balances to coins.
+      if (
+        s.game === "blackjack" &&
+        s.players.some((p) => !this.data.accounts[p.id])
+      )
+        this.data = initial();
       if (!s.trick) {
         s.trick = [];
         s.buried = 0;
@@ -179,8 +200,91 @@ export class Room {
     Object.assign(p, { coins, frame, owned });
     this.data.accounts[p.id] = { hash, games, wins, points };
   }
+  private startBlackjack(next = false) {
+    this.data.shoe = begin(this.s, next ? this.s.bj : undefined);
+    this.s.bj!.wallet = true;
+  }
+  private async fund() {
+    const s = this.s,
+      b = s.bj!,
+      f = this.data.funding!;
+    const requests = holds(b).map(({ id, amount }) => ({
+      guest_hash: this.data.accounts[id].hash,
+      amount,
+    }));
+    try {
+      const balances = await reserveBlackjack(
+        this.env.DATABASE_URL!,
+        f.hold,
+        requests,
+      );
+      if (this.data.funding !== f) return;
+      const funded = balances.every((v) => v.held > 0);
+      for (const p of s.players) {
+        const row = balances.find(
+          (v) => v.guest_hash === this.data.accounts[p.id].hash,
+        );
+        if (row) {
+          p.coins = row.coins + row.held;
+          b.seats[p.id].available = p.coins - (funded ? b.seats[p.id].bet : 0);
+          if (funded) b.seats[p.id].reserved = row.held;
+        }
+      }
+      if (funded) {
+        delete b.notice;
+        dealFunded(s, this.data.shoe);
+      } else {
+        delete this.data.funding;
+        for (const v of Object.values(b.seats)) {
+          v.bet = 0;
+          v.status = "Đã hủy";
+        }
+        b.notice = "Ví đã thay đổi · Ván bị hủy";
+        b.over = !!walletIssue(s);
+        b.stage = "settled";
+        b.number--;
+        s.phase = "result";
+        s.deadline = 0;
+      }
+    } catch {
+      b.notice = "Đang kết nối lại với ví…";
+      s.deadline = Date.now() + 5000;
+    }
+    this.save();
+  }
   private enqueue() {
     const s = this.s;
+    if (s.bj?.stage === "funding" && !this.data.funding) {
+      this.data.funding = {
+        hold: crypto.randomUUID(),
+        match: crypto.randomUUID(),
+        ids: holds(s.bj).map((v) => v.id),
+      };
+    }
+    if (s.game === "blackjack") {
+      const f = this.data.funding;
+      if (s.phase === "result" && f) {
+        this.queue.push({
+          game: "blackjack",
+          hold: f.hold,
+          match: f.match,
+          at: new Date().toISOString(),
+          rows: f.ids.map((id) => {
+            const p = s.players.find((v) => v.id === id)!;
+            return {
+              guest_hash: this.data.accounts[id].hash,
+              place: p.delta > 0 ? 1 : 2,
+              delta: p.delta,
+              earned: p.delta,
+            };
+          }),
+        });
+        s.bj!.syncing = true;
+        delete this.data.funding;
+        this.ctx.storage.put("settlements", this.queue);
+      }
+      return;
+    }
     if (
       s.game === "dice" ||
       s.phase !== "result" ||
@@ -227,6 +331,15 @@ export class Room {
     try {
       const balances = await settle(this.env.DATABASE_URL, batch);
       this.queue.shift();
+      if (batch.game === "blackjack" && this.s.bj?.syncing) {
+        this.s.bj.syncing = false;
+        for (const p of this.s.players) {
+          const row = balances.find(
+            (r) => r.guest_hash === this.data.accounts[p.id].hash,
+          );
+          if (row) this.s.bj.seats[p.id].available = row.coins;
+        }
+      }
       this.settled++;
       if (this.queue.length) this.ctx.storage.put("settlements", this.queue);
       else this.ctx.storage.delete("settlements");
@@ -251,6 +364,10 @@ export class Room {
   save(chat = false) {
     this.enqueue();
     const s = this.s;
+    if (s.bj?.stage === "settled") {
+      for (const p of [...s.players])
+        if (!this.data.sessions[p.id]) this.remove(p.id);
+    }
     if (!chat) s.version++;
     if (!s.players.some((p) => !p.bot)) {
       this.data = initial();
@@ -322,7 +439,12 @@ export class Room {
           );
       ws.send(
         JSON.stringify({
-          state: { ...s, players },
+          state: {
+            ...s,
+            players,
+            walletMessage: s.game === "blackjack" ? walletIssue(s) : undefined,
+            bj: s.bj ? view(s.bj, id) : undefined,
+          },
           profile,
           hand: this.data.hands[id] ?? [],
           slip: this.data.slips[id],
@@ -357,6 +479,8 @@ export class Room {
       last: "",
       first: null,
     });
+    delete this.s.bj;
+    this.data.shoe = [];
     this.data.hands = {};
     this.data.slips = {};
     if (this.s.loto) this.s.loto = settings(this.s.loto);
@@ -405,6 +529,18 @@ export class Room {
     const s = this.s,
       p = s.players.find((v) => v.id === id);
     if (!p) return;
+    // Once committed, leaving a socket cannot cancel losses or change payouts.
+    // Keep the wallet until the result is queued. Timeouts play the absent seat.
+    if (s.bj && s.phase === "playing" && s.bj.stage !== "bets") {
+      delete this.data.sessions[id];
+      p.away = Date.now() + 90000;
+      if (s.host === id)
+        s.host =
+          s.players.find((v) => v !== p && !v.away)?.id ??
+          s.players.find((v) => v !== p && this.data.sessions[v.id])?.id ??
+          "";
+      return;
+    }
     this.forfeit(p);
     delete this.data.sessions[id];
     delete this.data.slips[id];
@@ -422,6 +558,10 @@ export class Room {
       return;
     }
     s.players = s.players.filter((v) => v.id !== id);
+    if (s.game === "blackjack") {
+      removeSeat(s, this.data.shoe, id);
+      return;
+    }
     if (s.game === "loto" && s.phase !== "waiting") return;
     if (s.players.length < 2) {
       this.reset();
@@ -429,6 +569,10 @@ export class Room {
     } else if (s.game === "dice" && s.phase === "playing") this.advance();
   }
   alarm() {
+    if (this.s.bj?.stage === "funding" && this.s.deadline <= Date.now())
+      // Blocking the room here would also stop the query timeout. Bets, moves
+      // and resets are refused in this stage, and leaving keeps the seat.
+      return this.fund();
     // Not awaited: a slow database must not hold back the next turn or draw.
     this.ctx.waitUntil(this.flush());
     const now = Date.now();
@@ -437,7 +581,8 @@ export class Room {
     const due = this.s.deadline && this.s.deadline <= now;
     if (due) {
       const s = this.s;
-      if (s.game === "loto") {
+      if (s.game === "blackjack") advanceBlackjack(s, this.data.shoe);
+      else if (s.game === "loto") {
         if (s.loto!.checking || s.loto!.called.length === 90)
           finishLoto(s, this.data.slips);
         else draw(s, this.data.slips);
@@ -480,7 +625,7 @@ export class Room {
     if (action === "join" && !s.players.length) return "Không tìm thấy phòng";
     if (s.locked || s.phase !== "waiting")
       return "Phòng đã khóa hoặc đang chơi";
-    const max = s.game === "loto" ? 100 : 4;
+    const max = s.game === "loto" ? 100 : s.game === "blackjack" ? 7 : 4;
     if (s.players.length >= max) return "Phòng đã đủ " + max + " người";
     if (s.players.some((p) => p.name.toLowerCase() === name.toLowerCase()))
       return "Tên này đã có trong phòng";
@@ -538,11 +683,17 @@ export class Room {
         p = player(name, m.avatar);
         const game = s.players.length
           ? s.game
-          : m.game === "loto"
-            ? "loto"
-            : m.game === "dice"
-              ? "dice"
-              : "cards";
+          : m.game === "blackjack"
+            ? "blackjack"
+            : m.game === "loto"
+              ? "loto"
+              : m.game === "dice"
+                ? "dice"
+                : "cards";
+        if (game === "blackjack" && (!this.env.DATABASE_URL || !m.guest))
+          return fail(
+            "Cần ví xu GameHub. Hãy mở trang qua HTTPS hoặc localhost.",
+          );
         if (game !== "dice" && this.env.DATABASE_URL && m.guest !== undefined) {
           if (typeof m.guest !== "string")
             return fail("Phiên khách không hợp lệ");
@@ -577,6 +728,8 @@ export class Room {
             return fail("Hồ sơ đã có ghế trong phòng này.");
           this.setAccount(p, hash, profile);
         }
+        if (!s.players.length && game === "blackjack")
+          s.bjMode = m.bjMode === "international" ? "international" : "vn";
         s.game = game;
         if (game === "loto") s.loto ??= settings();
         if (!s.host) s.host = p.id;
@@ -694,6 +847,16 @@ export class Room {
         }
       }
     }
+    // Bets are independent and may arrive simultaneously.
+    if (s.bj && m.action === "bet") {
+      if (
+        m.round !== s.round ||
+        now >= s.deadline ||
+        !bet(s, this.data.shoe, id, m.amount)
+      )
+        return fail("Không thể đặt số xu này.");
+      return this.save();
+    }
     if (m.version !== s.version)
       return fail("Phòng vừa cập nhật. Thử lại nhé.");
     if (s.game === "loto" && host) {
@@ -726,7 +889,32 @@ export class Room {
         }
       }
     }
-    if (m.action === "frame" && s.game !== "dice" && s.phase !== "playing") {
+    if (
+      s.bj &&
+      m.action === "next" &&
+      s.phase === "result" &&
+      host &&
+      !s.bj.over
+    ) {
+      if (this.queue.length || walletIssue(s))
+        return fail(walletIssue(s) || "Đang lưu ví xu.");
+      this.startBlackjack(true);
+      return this.save();
+    }
+    if (
+      s.bj &&
+      ["hit", "stand", "double", "split", "inspect"].includes(m.action)
+    ) {
+      if (now >= s.deadline || !move(s, this.data.shoe, id, m.action, m.target))
+        return fail("Chưa đến lượt hoặc thao tác không hợp lệ.");
+      return this.save();
+    }
+    if (
+      m.action === "frame" &&
+      s.game !== "blackjack" &&
+      s.game !== "dice" &&
+      s.phase !== "playing"
+    ) {
       const item = Number.isInteger(m.index) && frames[m.index];
       if (!item) return fail("Khung không hợp lệ");
       const account = this.data.accounts[id];
@@ -812,7 +1000,13 @@ export class Room {
       canStart(s)
     ) {
       s.phase = "playing";
-      if (s.game === "loto") this.data.slips = startLoto(s);
+      if (s.game === "blackjack") {
+        if (this.queue.length) {
+          s.phase = "waiting";
+          return fail("Đang lưu ví xu.");
+        }
+        this.startBlackjack();
+      } else if (s.game === "loto") this.data.slips = startLoto(s);
       else if (s.game === "cards") this.data.hands = deal(s);
       else this.advance();
     } else if (m.action === "play" && s.game === "cards") {
@@ -825,7 +1019,13 @@ export class Room {
       turn(s) === p
     )
       this.roll();
-    else if (m.action === "reset" && host && s.phase === "result") this.reset();
+    else if (
+      m.action === "reset" &&
+      host &&
+      s.phase === "result" &&
+      !s.bj?.syncing
+    )
+      this.reset();
     else return fail("Chưa thể thực hiện thao tác này");
     this.save();
   }

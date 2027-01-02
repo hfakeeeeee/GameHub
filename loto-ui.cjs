@@ -156,7 +156,10 @@ const assert = require("node:assert/strict");
       await fill(a, i);
       await btn(a, "Kinh!");
       for (const p of pages)
-        await p.getByText("QA · Huy kinh hụt!", { exact: false }).waitFor();
+        await p
+          .getByText("QA · Huy kinh hụt!", { exact: false })
+          .first()
+          .waitFor();
       await a.getByText("Chờ thêm 3 số", { exact: false }).waitFor();
       assert(await a.getByRole("button", { name: "Kinh!" }).isDisabled());
       for (const cell of await a

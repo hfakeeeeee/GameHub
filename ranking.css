@@ -30,6 +30,7 @@ dialog:has(.standings) {
   color: var(--yellow);
 }
 .standings .tabs {
+  flex-wrap: wrap;
   gap: 2px;
 }
 .standings .tabs button {

@@ -2,7 +2,7 @@
 
 **Mục tiêu** — Đồng nghiệp tại văn phòng hoặc từ xa mở một đường dẫn, vào phòng bằng tên hiển thị và chơi ngay trên điện thoại hoặc máy tính.
 
-**Phạm vi đã chốt** — Sáu trò chơi miễn phí. Điểm cộng dồn theo ghế trong phòng. Tiến lên và Lô tô thưởng xu để mở khung avatar, xu và thống kê lưu theo hồ sơ khách trên Neon. Chip của Blackjack và Poker chỉ tồn tại trong trận, đặt lại khi bắt đầu trận mới. Không nạp, rút, mua bán, tặng xu, chip hoặc quy đổi thành phần thưởng có giá trị. Bầu cua để sau.
+**Phạm vi đã chốt** — Sáu trò chơi miễn phí. Điểm cộng dồn theo ghế trong phòng. Tiến lên và Lô tô thưởng xu để mở khung avatar, xu và thống kê lưu theo hồ sơ khách trên Neon. Blackjack cược bằng xu trong ví chung. Chip của Poker chỉ tồn tại trong trận, đặt lại khi bắt đầu trận mới. Không nạp, rút, mua bán, tặng xu, chip hoặc quy đổi thành phần thưởng có giá trị. Bầu cua để sau.
 
 ## 1. Bản dùng trong sự kiện
 

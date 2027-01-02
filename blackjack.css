@@ -1,0 +1,476 @@
+body:has(.bj) {
+  --nav-bj: clamp(48px, 8dvh, 76px);
+  min-height: 100dvh;
+}
+body:has(.game .bj) nav {
+  height: var(--nav-bj);
+}
+body:has(.bj) main {
+  padding: 10px 0 12px;
+  max-width: 1120px;
+  height: calc(100dvh - var(--nav-bj) - 1px);
+}
+.game:has(.bj) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.game:has(.bj) .tools {
+  margin-bottom: 10px;
+  flex: none;
+}
+.bj {
+  flex: 1;
+  min-height: 375px;
+  max-height: 900px;
+  background: linear-gradient(135deg, #202d43, #12182b);
+  box-shadow:
+    0 15px 48px #0004,
+    inset 0 0 0 1px #ffffff18;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px;
+  --brass: #ffdf89;
+}
+.bjRail,
+.bjRail strong,
+.bjRail button,
+.bjRow,
+.bjTimer,
+.bjPill,
+.bjDock,
+.bjSeats,
+.bjRank,
+.bjHands,
+.bjFan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bjRail {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 12px;
+  color: #bdcade;
+  font-size: 14px;
+}
+.bjRail strong,
+.bjRail button {
+  gap: 6px;
+  color: var(--brass);
+  font-size: 15px;
+}
+.bjRail button {
+  min-height: 34px;
+  background: #ffffff0b;
+  padding: 6px 12px;
+}
+.bjFelt {
+  flex: 1;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  container-type: size;
+  display: grid;
+  grid-template-rows: 1fr auto 1fr auto;
+  align-items: center;
+  justify-items: center;
+  border-radius: 18px;
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    #157862,
+    #075241 60%,
+    #03332f
+  );
+  box-shadow:
+    inset 0 0 50px #011d23a3,
+    inset 0 0 0 2px #dfb47091,
+    inset 0 0 0 6px #05322f,
+    inset 0 0 0 7px #ffd58a45;
+  padding: 12px;
+}
+.bjPattern {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(55deg, #fff0 0 2px, #fff1 2px 3px),
+    repeating-linear-gradient(-55deg, #0000 0 2px, #0001 2px 3px);
+  opacity: 0.4;
+}
+.bjPattern:before,
+.bjPattern:after {
+  content: "";
+  position: absolute;
+  top: -120%;
+  height: 175%;
+  left: 6%;
+  right: 6%;
+  border: 1px solid #ffdd8954;
+  border-radius: 50%;
+}
+.bjPattern:after {
+  transform: translateY(7px);
+}
+.bjDealer,
+.bjHand,
+.bjStake {
+  display: grid;
+  justify-items: center;
+  gap: clamp(6px, 2cqh, 16px);
+  --w: clamp(38px, min(17cqh, 13cqw), 98px);
+}
+.bjFelt:has(.bjSeats) :is(.bjDealer, .bjHand) {
+  --w: clamp(34px, min(14cqh, 13cqw), 92px);
+}
+.bjFan {
+  height: calc(var(--w) * 1.46);
+  width: max-content;
+  max-width: 100%;
+}
+.bjCard {
+  transform: rotate(var(--tilt));
+  animation: bjDeal 0.36s cubic-bezier(0.2, 0.85, 0.32, 1.16) var(--delay)
+    backwards;
+}
+.bjCard + .bjCard {
+  margin-left: calc(var(--w) * -0.29);
+}
+.bjFan:has(.bjCard:nth-child(5)) .bjCard + .bjCard {
+  margin-left: calc(var(--w) * -0.63);
+}
+.bjHand:has(.bjCard:nth-child(7)) .bjCard + .bjCard {
+  margin-left: calc(var(--w) * -0.69);
+}
+@keyframes bjDeal {
+  from {
+    opacity: 0;
+    transform: translate(14vw, -22vh) rotate(38deg) scale(0.64);
+  }
+}
+.bjBack {
+  display: grid;
+  place-items: center;
+  width: var(--w);
+  height: calc(var(--w) * 1.46);
+  font: 900 calc(var(--w) * 0.62) Georgia;
+  color: #ffe6a0;
+  border: 3px solid #fff4dc;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 2px #bf914c,
+    0 6px 10px #0014;
+  background: repeating-conic-gradient(#28385d 0 25%, #172244 0 50%) 0 0/8px 8px;
+  text-shadow: 0 3px 4px #12172c;
+}
+.bjShoe {
+  transform: rotate(8deg);
+  filter: drop-shadow(-3px 2px #98a5ad) drop-shadow(-3px 3px #bec7cc);
+}
+.bjBand {
+  text-align: center;
+  max-width: 100%;
+  line-height: 1.2;
+  min-width: 0;
+}
+.bjSign {
+  font: 900 clamp(12px, 3.5cqh, 24px) Georgia;
+  letter-spacing: 0.15em;
+  color: #e7ce95;
+  text-shadow: 0 2px 2px #0129;
+}
+.bjSign span {
+  letter-spacing: 0;
+}
+.bjMessage {
+  background: #052d2af2;
+  color: #ffdf89;
+  font-weight: 900;
+  border: 1px solid #efcf863b;
+  border-radius: 32px;
+  display: inline-block;
+  padding: 4px 18px;
+  margin-top: 5px;
+  font-size: clamp(13px, 3.4cqh, 19px);
+  max-width: 85cqw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.bjPill {
+  gap: 8px;
+  padding: 3px 12px;
+  background: #092f2eeb;
+  border: 1px solid #ffffff26;
+  border-radius: 15px;
+  font-size: clamp(12px, 3cqh, 15px);
+  font-weight: 800;
+}
+.bjPill strong,
+.bjStake small {
+  color: var(--brass);
+}
+.bjHands {
+  width: 100%;
+  gap: 5cqw;
+}
+.bjHand {
+  min-width: 0;
+}
+.playingHand .bjPill {
+  color: #113733;
+  background: #ffdf89;
+  box-shadow: 0 0 20px #ffd36a55;
+}
+.playingHand .bjPill strong {
+  color: inherit;
+}
+.bjToken {
+  display: grid;
+  place-items: center;
+  width: clamp(54px, 19cqh, 94px);
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle, #bd344c 54%, #f6d689 55% 57%, transparent 58%),
+    repeating-conic-gradient(#971930 0deg 24deg, #fff0bc 24deg 36deg);
+  border-radius: 50%;
+  box-shadow:
+    0 4px #8a1527,
+    0 8px #491326,
+    0 12px 18px #0006;
+  font-size: clamp(17px, 5cqh, 26px);
+  font-weight: 1000;
+}
+.bjStake {
+  gap: 14px;
+}
+.bjSeats {
+  gap: 5px;
+  width: 100%;
+  padding-top: 4px;
+}
+.bjSeats button {
+  flex: 1;
+  max-width: 152px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px 7px;
+  background: #032725bf;
+  border: 1px solid #ffefb222;
+  gap: 7px;
+  font-size: 13px;
+}
+.bjSeats button:disabled {
+  opacity: 1;
+}
+.bjSeats button.focusSeat {
+  border-color: #feda71;
+  background: #413322;
+}
+.bjSeats button > span {
+  font-size: 21px;
+}
+.bjSeats div {
+  min-width: 0;
+  text-align: left;
+}
+.bjSeats strong,
+.game .bjSeats small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.game .bjSeats small {
+  font-size: 11px;
+  color: #c0dbd3;
+}
+.bjDock {
+  position: relative;
+  gap: 15px;
+  min-height: clamp(64px, 10dvh, 90px);
+  padding: 8px 4px 11px;
+}
+.bjTimer {
+  font-weight: 900;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  min-width: 54px;
+}
+.bjRow {
+  gap: 9px;
+}
+.bjRow button {
+  padding: 10px 21px;
+}
+.bjRow .chipAdd {
+  border: 1px solid #e6bd6959;
+  color: #ffdf89;
+}
+.bjRow .inspect {
+  background: #99512a;
+  min-width: 0;
+}
+.bjRow .inspect span {
+  max-width: 30vw;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bjSeats button:not(:disabled):hover {
+  border-color: #ffd470;
+}
+.bjRow .stopHand {
+  background: #b34154;
+}
+.bj .positive {
+  color: #75ffd0;
+}
+.bj .negative {
+  color: #ff94a2;
+}
+.bjBoard .bjRank {
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.bjRank strong {
+  overflow-wrap: anywhere;
+}
+.bjRank small {
+  margin-left: auto;
+}
+.bjRank strong:last-child {
+  color: var(--brass);
+}
+@container (height < 340px) {
+  .bjSign {
+    display: none;
+  }
+  .bjMessage {
+    margin-top: 0;
+  }
+  .bjHand,
+  .bjDealer {
+    gap: 4px;
+  }
+  .bjPill {
+    padding: 1px 8px;
+  }
+  .bjSeats button {
+    min-height: 30px;
+    padding-block: 1px;
+  }
+  .bjSeats button > span {
+    font-size: 15px;
+  }
+  .bjStake {
+    gap: 9px;
+  }
+  .bjToken {
+    width: 45px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 800px) {
+  body:has(.bj) main {
+    width: 96%;
+    padding-block: 6px;
+  }
+  .bj {
+    padding-inline: 5px;
+    border-radius: 17px;
+  }
+  .bjRail {
+    font-size: 12px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .bjRail strong,
+  .bjRail button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .bjRail button {
+    padding: 4px 6px;
+  }
+  .bjDock {
+    gap: 6px;
+    flex-direction: column;
+    min-height: 86px;
+    font-size: 14px;
+  }
+  .bjRow {
+    gap: 4px;
+    width: 100%;
+  }
+  .bjRow button {
+    flex: 1;
+    padding: 7px 3px;
+    gap: 3px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .bjRow button svg:not(:only-child),
+  .bjRow button.primary svg {
+    display: none;
+  }
+  .bjRow .primary {
+    flex: 1.3;
+  }
+  .bjSeats {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .bjSeats button {
+    flex: 0 1 calc(25% - 3px);
+    padding: 2px;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .bjSeats button > span {
+    font-size: 14px;
+  }
+  .bjHand .bjPill {
+    font-size: 11px;
+    gap: 4px;
+    padding-inline: 6px;
+    white-space: nowrap;
+  }
+  .bjSeats:not(:has(button:nth-child(4))) button {
+    flex-basis: 32%;
+  }
+  .bjFelt .bjDealer,
+  .bjFelt .bjHand:only-child {
+    --w: clamp(32px, min(15cqh, 19cqw), 76px) !important;
+  }
+  .bjHand:not(:only-child) {
+    --w: clamp(31px, min(11cqh, 10cqw), 60px) !important;
+  }
+  .bjFelt {
+    padding: 10px;
+  }
+  .bjHands {
+    gap: 4cqw;
+  }
+}
+@media (max-height: 600px) {
+  body:has(.game .bj) {
+    --nav-bj: 46px;
+  }
+  .game:has(.bj) .tools {
+    margin-bottom: 4px;
+  }
+  .bjRail {
+    padding-block: 2px;
+  }
+  .bjDock {
+    min-height: 58px;
+    padding: 4px 3px 8px;
+  }
+  .bjRow button {
+    min-height: 38px;
+  }
+}

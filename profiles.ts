@@ -7,7 +7,8 @@ export type Reward = {
   earned: number;
 };
 export type Settlement = {
-  game?: "loto" | "tien-len";
+  game?: "loto" | "tien-len" | "blackjack";
+  hold?: string;
   match: string;
   at: string;
   rows: Reward[];
@@ -76,6 +77,36 @@ export async function equip(
   return row as Profile | undefined;
 }
 
+// Lock in guest order. Replaying the same hold reads its original decision.
+// Only final results have earned coins and count as games.
+export async function reserveBlackjack(
+  url: string,
+  hold: string,
+  amounts: { guest_hash: string; amount: number }[],
+) {
+  const sql = db(url),
+    input = JSON.stringify(amounts);
+  const [, , balances] = await sql.transaction([
+    sql`SELECT guest_hash FROM public.gh_players WHERE guest_hash IN
+ (SELECT guest_hash FROM jsonb_to_recordset(${input}::jsonb) AS a(guest_hash text))
+ ORDER BY guest_hash FOR UPDATE`,
+    sql`WITH requested AS (
+ SELECT * FROM jsonb_to_recordset(${input}::jsonb) AS a(guest_hash text,amount integer)
+ ), decision AS (
+ SELECT bool_and(p.coins>=r.amount AND r.amount>0) AS ok FROM requested r JOIN public.gh_players p USING(guest_hash)
+ ), held AS (
+ INSERT INTO public.gh_results(match_id,guest_hash,game,place,delta,earned,played_at)
+ SELECT ${hold}::uuid,guest_hash,'blackjack-hold',2,CASE WHEN ok THEN -amount ELSE 0 END,0,now()
+ FROM requested CROSS JOIN decision ORDER BY guest_hash
+ ON CONFLICT(match_id,guest_hash) DO NOTHING RETURNING guest_hash,delta
+ )
+ UPDATE public.gh_players p SET coins=p.coins+h.delta,updated_at=now() FROM held h WHERE p.guest_hash=h.guest_hash`,
+    sql`SELECT p.guest_hash,p.coins,-r.delta AS held FROM public.gh_players p JOIN public.gh_results r USING(guest_hash)
+ WHERE r.match_id=${hold}::uuid AND r.game='blackjack-hold'`,
+  ]);
+  if (balances.length !== amounts.length) throw Error("Missing wallet");
+  return balances as { guest_hash: string; coins: number; held: number }[];
+}
 export async function settle(url: string, batch: Settlement) {
   const sql = db(url);
   const [, balances] = await sql.transaction([
@@ -88,9 +119,9 @@ export async function settle(url: string, batch: Settlement) {
  ON CONFLICT (match_id,guest_hash) DO NOTHING
  RETURNING guest_hash,earned,place,delta
  )
- UPDATE public.gh_players p SET coins=GREATEST(-10,p.coins+r.earned),games=p.games+1,
+ UPDATE public.gh_players p SET coins=GREATEST(-10,p.coins+r.earned-COALESCE(h.delta,0)),games=p.games+1,
  wins=p.wins+(r.place=1)::int,points=p.points+r.delta,updated_at=now()
- FROM posted r WHERE p.guest_hash=r.guest_hash`,
+ FROM posted r LEFT JOIN public.gh_results h ON h.match_id=${batch.hold ?? null}::uuid AND h.guest_hash=r.guest_hash AND h.game='blackjack-hold' WHERE p.guest_hash=r.guest_hash`,
     sql`SELECT p.guest_hash,p.coins,p.owned,p.frame,p.games,p.wins,p.points
  FROM public.gh_players p JOIN public.gh_results r USING(guest_hash)
  WHERE r.match_id=${batch.match}::uuid`,

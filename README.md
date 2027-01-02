@@ -16,6 +16,29 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 - Sau khi mất kết nối, tải lại cùng tab để lấy lại ghế trong 90 giây. Khi người chơi rời hẳn hoặc hết hạn giữ ghế trong ván Tiến lên, máy tiếp quản ghế đó. Quyền chủ phòng chuyển cho người thật còn lại, ưu tiên người đang kết nối. Phòng được dọn khi không còn người thật.
 - Bốn trò còn lại mới có thẻ giới thiệu.
 
+## Blackjack
+
+Chủ phòng chọn luật lúc tạo phòng. Xì Dách Việt Nam là mặc định. Cả hai chế độ dùng chung ví xu GameHub, thắng thua cộng trừ thẳng vào ví và lên bảng xếp hạng Blackjack. Trò này cần hồ sơ Neon và trang mở bằng HTTPS hoặc localhost.
+
+- Cược từ 2 xu, theo số chẵn. Có 30 giây để đặt, hết giờ chưa đặt thì nghỉ ván. Ví dưới 2 xu thì ngồi xem, kiếm thêm bằng Điểm danh hoặc Lật hình Tết.
+- Khi chốt cược, máy chủ giữ xu trước rồi mới chia bài, sau đó hoàn phần giữ và cộng trừ kết quả. Nếu ví vừa bị tiêu ở phòng khác, ván bị hủy và không ai mất xu. Nếu database chậm, phòng chờ rồi thử lại mỗi 5 giây, không trừ hai lần.
+- Rời bàn trước khi chốt thì không mất xu. Rời bàn sau khi chốt, ván vẫn tính: hết giờ máy đánh thay rồi lưu kết quả.
+
+### Xì Dách Việt Nam
+
+- 2–7 người, 1 bộ bài, tối đa 5 ván. Chủ phòng cầm cái đầu tiên nếu đủ xu, sau đó luân phiên theo ghế đủ xu. Hạn mức mỗi người bằng xu của cái chia đều cho số người còn chơi, làm tròn xuống số chẵn. Máy chủ giữ của cái đúng bằng tổng cược của bàn.
+- Xì bàn > xì dách > ngũ linh > điểm thường. Ngũ linh ít điểm hơn thắng. Át tính 1 hoặc 11. Người chơi quắc thua kể cả khi cái quắc. Thắng ăn 1:1, hòa hoàn xu.
+- Từ 16 được dừng. Cái có thể xét từng người rồi rút tiếp, hoặc xét hết. Lưu bài của cái tại từng lần xét. Đủ 5 lá hoặc từ 21 tự kết thúc lượt. Hết 20 giây tự rút nếu dưới 16, nếu đủ tuổi thì dừng hoặc xét hết.
+- Nếu không ai đặt, ván đó không tính vào số ván của trận.
+
+### Blackjack quốc tế
+
+- Mỗi trận có 1–7 người và tối đa 5 ván. Máy chủ giữ tối đa 4 lần cược để đủ cho tách bài và gấp đôi, phần không dùng được hoàn lại.
+- Mỗi lượt có 20 giây để rút, dừng, gấp đôi hoặc tách hai lá cùng hạng một lần. Hết giờ tự dừng. Át tách chỉ nhận thêm một lá mỗi tay.
+- Máy dùng 6 bộ bài, dừng ở 17 kể cả 17 mềm. Blackjack tự nhiên trả 3:2, thắng thường trả 1:1, hòa hoàn xu. Chủ phòng chọn ván tiếp hoặc về sảnh để bắt đầu trận mới.
+
+Chạy `npm run test:blackjack` với Worker, Vite local và Chrome để kiểm tra luật, phòng nhiều người và bố cục. Chạy `npm run test:blackjack:wallet` để kiểm tra ví trên nhánh Neon development: ví thiếu xu, một ví ở hai bàn, rời giữa ván và database chậm.
+
 ## Lô tô
 
 Chọn Lô tô rồi tạo phòng cho 2–100 người. Mời bạn bè bằng mã, QR hoặc liên kết. Mỗi người dùng thiết bị của mình. Để thử một mình, mở liên kết trong cửa sổ ẩn danh và sẵn sàng ở cửa sổ đó.
