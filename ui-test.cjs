@@ -10,7 +10,7 @@ const { chromium } = require("playwright");
       await p.goto("http://127.0.0.1:5180/GameHub/");
       await p.waitForTimeout(1000);
       await p.screenshot({
-        path: p === a ? "desk.jpg" : "mobile.jpg",
+        path: p === a ? "artifacts/ui-desk.jpg" : "artifacts/ui-mobile.jpg",
         fullPage: true,
       });
     }
@@ -39,7 +39,7 @@ const { chromium } = require("playwright");
       await m.locator(".hand button").allTextContents(),
     );
     await m.waitForTimeout(1200);
-    await m.screenshot({ path: "game.jpg", fullPage: true });
+    await m.screenshot({ path: "artifacts/ui-game.jpg", fullPage: true });
     const first = (await a.locator(".console h2").innerText()).includes("bạn")
       ? a
       : m;

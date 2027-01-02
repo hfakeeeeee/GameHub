@@ -33,14 +33,14 @@ const assert = require("node:assert/strict");
     await btn("Bắt đầu");
     await p.locator(".hand").waitFor();
     await p.waitForTimeout(1300);
-    await p.screenshot({ path: "game.jpg" });
+    await p.screenshot({ path: "artifacts/solo-game.jpg" });
     const cards = p.locator(".rack button");
     await cards.first().dragTo(cards.nth(3));
     assert.equal(await p.locator("[aria-pressed=true]").count(), 4);
     await btn("Xếp theo bộ");
     await p.setViewportSize({ width: 1360, height: 900 });
     await p.waitForTimeout(1200);
-    await p.screenshot({ path: "table.jpg", fullPage: true });
+    await p.screenshot({ path: "artifacts/solo-table.jpg", fullPage: true });
     for (let i = 0; i < 360; i++) {
       if (await p.locator(".finale").count()) break;
       if (await p.locator(".controls button:first-child:enabled").count()) {
