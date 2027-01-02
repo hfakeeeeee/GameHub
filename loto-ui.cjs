@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
     const pages = [a, b];
     const errors = [];
     for (const p of pages) {
-      p.setDefaultTimeout(12000);
+      p.setDefaultTimeout(20000);
       p.on("pageerror", (e) => errors.push(e.message));
     }
     const btn = (p, name) =>
@@ -59,23 +59,22 @@ const assert = require("node:assert/strict");
       }),
     );
     console.log("Reveal gap ms", heard[0] - heard[1]);
-    // Loading a clip may hold back the device with sound for a moment.
-    assert(Math.abs(heard[0] - heard[1]) < 2000);
+    // Slow decoding must not postpone the reveal.
+    assert(Math.abs(heard[0] - heard[1]) < 750);
     assert.match(await a.locator(".lotoball").innerText(), /\d/);
     // Nothing on the ticket may point at a called number.
     for (const p of pages) {
       assert.equal(await p.locator(".strip .lit").count(), 0);
       assert.equal(await p.locator(".strip button:disabled").count(), 0);
     }
-    // A new draw replaces the call of the one before, which shows at once.
+    // A manual draw waits for the whole call to finish.
     for (let i = 1; i < 4; i++) {
       await btn(a, "Rút số");
-      // A second press before the answer arrives would be refused.
-      await a.waitForTimeout(300);
+      await a.locator(".lead:disabled").waitFor();
       for (const p of pages)
         await p
           .locator(".recent")
-          .filter({ hasText: i + "/90" })
+          .filter({ hasText: i + 1 + "/90" })
           .waitFor();
     }
     await a.waitForTimeout(700);
@@ -171,12 +170,11 @@ const assert = require("node:assert/strict");
       line = -1;
     for (let i = 4; i < 90 && !winner; i++) {
       await btn(a, "Rút số");
-      // A second press before the answer arrives would be refused.
-      await a.waitForTimeout(300);
+      await a.locator(".lead:disabled").waitFor();
       for (const p of pages)
         await p
           .locator(".recent")
-          .filter({ hasText: i + "/90" })
+          .filter({ hasText: i + 1 + "/90" })
           .waitFor();
       const called = await calledOn(b);
       for (const p of pages) {

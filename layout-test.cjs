@@ -44,6 +44,11 @@ const assert = require("node:assert/strict");
     await page.routeWebSocket("**/rooms/*", (ws) =>
       ws.onMessage((raw) => {
         if (raw === "ping") return ws.send("pong");
+        const msg = JSON.parse(raw);
+        if (msg.action === "create") {
+          assert.equal(msg.name, "An");
+          assert.equal(msg.avatar, 2);
+        }
         ws.send(JSON.stringify({ id: "0", token: "test" }));
         send = () =>
           ws.send(
@@ -55,6 +60,11 @@ const assert = require("node:assert/strict");
         send();
       }),
     );
+    await page.route("**/solo", (route) =>
+      route.fulfill({
+        json: { wallet: { coins: 125, checkin: 1, memory: 4 } },
+      }),
+    );
     await page.goto("http://localhost:5180/GameHub/");
     const btn = (name) =>
       page.getByRole("button", { name, exact: true }).last().click();
@@ -62,6 +72,19 @@ const assert = require("node:assert/strict");
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(800);
     for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+      [375, 667],
+      [390, 844],
+      [412, 915],
+      [640, 720],
+      [667, 375],
+      [844, 390],
+      [915, 412],
+      [1280, 480],
+      [768, 1024],
+      [820, 720],
+      [912, 680],
       [1536, 738],
       [1440, 900],
       [1366, 768],
@@ -72,19 +95,35 @@ const assert = require("node:assert/strict");
       [1194, 540],
     ]) {
       await page.setViewportSize({ width, height });
+      await page.waitForTimeout(240);
       const home = await page.evaluate(() => {
         const tiles = [...document.querySelectorAll(".tile")];
         return {
+          clipped: [
+            ...document.querySelectorAll(
+              ".hero .actions button,.tile,.bonus button",
+            ),
+          ].some(
+            (b) =>
+              b.getBoundingClientRect().bottom > innerHeight + 0.5 ||
+              b.scrollWidth > b.clientWidth + 1,
+          ),
           rows: new Set(tiles.map((t) => t.offsetTop)).size,
           height: document.documentElement.scrollHeight,
           width: document.documentElement.scrollWidth,
         };
       });
       console.log("home", width, height, home);
-      assert(home.height <= height && home.width <= width && home.rows === 1);
-      if (width === 960 || width === 1536)
+      assert(
+        !home.clipped &&
+          home.height <= height &&
+          home.width <= width &&
+          home.rows === (width >= 960 ? 1 : width <= 640 ? 3 : 2),
+      );
+      if ([320, 390, 768, 960, 1536, 1280].includes(width))
         await page.screenshot({ path: "artifacts/home-" + width + ".jpg" });
     }
+    await page.setViewportSize({ width: 1194, height: 540 });
     const more = await page.evaluate(() => {
       const extra = document.querySelector(".tile").cloneNode(true);
       document.querySelector(".grid").append(extra);
@@ -97,6 +136,21 @@ const assert = require("node:assert/strict");
     assert(more);
     await btn("Tạo phòng");
     await page.locator("input").fill("An");
+    await btn("Đóng");
+    await btn("Hồ sơ");
+    await page.locator("input").fill("An");
+    await page.locator(".avatars button").nth(2).click();
+    await btn("Lưu");
+    await page.reload();
+    await btn("Nhập mã phòng");
+    await page.locator(".roomProfile").filter({ hasText: "An" }).waitFor();
+    assert.equal(await page.locator("form input").count(), 1);
+    await page.locator(".roomProfile").click();
+    await page.getByPlaceholder("Nhập tên của bạn").fill("Đổi thử");
+    await btn("Đóng");
+    await btn("Tạo phòng");
+    await page.locator(".roomProfile").filter({ hasText: "An" }).waitFor();
+    assert.equal(await page.locator("form input").count(), 0);
     await btn("Tạo phòng");
     await page.locator(".rack").waitFor();
     await page.waitForTimeout(650);

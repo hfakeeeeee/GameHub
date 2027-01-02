@@ -21,6 +21,7 @@ import {
   speeds,
   timeline,
   checkTime,
+  callEndsAt,
   claimTime,
   lastTime,
   type Loto,
@@ -283,13 +284,10 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
       at(t.verse, () => caption([verse[0], verse[1]]));
       at(t.end, () => caption([]));
     }
-    if (quiet.current || !caller.current || late > 1500) follow(-late / 1000);
-    else
-      void caller.current
-        .call(l, () => live && !quiet.current)
-        .then((wait) => {
-          if (live) follow(wait ?? (l.at - Date.now() - (offset ?? 0)) / 1000);
-        });
+    // Network and decoding time must never postpone the reveal.
+    follow(-late / 1000);
+    if (!quiet.current && caller.current && late <= 1500)
+      void caller.current.call(l, () => live && !quiet.current, late / 1000);
     return () => {
       live = false;
       timers.forEach(clearTimeout);
@@ -405,7 +403,11 @@ export function Lottery({ room: r, sound }: { room: Room; sound: boolean }) {
         {host && !checking && (
           <button
             className="lead"
-            disabled={l.checking || total === 90}
+            disabled={
+              l.checking ||
+              total === 90 ||
+              (!l.auto && serverTime < callEndsAt(l))
+            }
             onClick={() => r.send(l.auto ? "pause" : "draw")}
           >
             {!l.auto ? (

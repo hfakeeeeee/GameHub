@@ -114,6 +114,7 @@ function App() {
   const [modal, show] = useState(
     initialCode && sessionStorage.room !== initialCode ? "join" : "",
   );
+  const [editing, editProfile] = useState(false);
   const [name, setName] = useState(localStorage.nickname || "");
   const [avatar, pick] = useState(Number(localStorage.avatar) || 0);
   const [code, type] = useState(initialCode);
@@ -152,13 +153,17 @@ function App() {
     osc.stop(a.currentTime + 0.14);
   }
   useEffect(() => {
-    if (r.data) show("");
+    if (r.data) {
+      show("");
+      editProfile(false);
+    }
   }, [!!r.data]);
   const close = () => {
     if (!r.data) {
       setName(localStorage.nickname || "");
       pick(Number(localStorage.avatar) || 0);
     }
+    editProfile(false);
     show("");
     r.warn("");
   };
@@ -362,6 +367,7 @@ function App() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!name.trim()) return r.warn("Hãy nhập tên của bạn.");
+                if (!localStorage.nickname?.trim()) editProfile(true);
                 localStorage.nickname = name.trim();
                 localStorage.avatar = avatar;
                 setName(name.trim());
@@ -414,30 +420,46 @@ function App() {
                   />
                 </label>
               )}
-              <label>
-                Tên hiển thị
-                <input
-                  autoFocus={modal !== "join"}
-                  value={name}
-                  required
-                  maxLength={20}
-                  placeholder="Nhập tên của bạn"
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <label>Chọn avatar</label>
-              <div className="avatars">
-                {avatars.map((v, i) => (
-                  <button
-                    type="button"
-                    key={v}
-                    className={i === avatar ? "selected" : ""}
-                    onClick={() => pick(i)}
-                  >
-                    {v}
-                  </button>
-                ))}
-              </div>
+              {modal !== "profile" &&
+              !editing &&
+              localStorage.nickname?.trim() ? (
+                <button
+                  type="button"
+                  className="roomProfile"
+                  onClick={() => editProfile(true)}
+                >
+                  <b>{avatars[avatar]}</b>
+                  <strong>{name}</strong>
+                  <span>Đổi</span>
+                </button>
+              ) : (
+                <>
+                  <label>
+                    Tên hiển thị
+                    <input
+                      autoFocus={editing || modal !== "join"}
+                      value={name}
+                      required
+                      maxLength={20}
+                      placeholder="Nhập tên của bạn"
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </label>
+                  <label>Chọn avatar</label>
+                  <div className="avatars">
+                    {avatars.map((v, i) => (
+                      <button
+                        type="button"
+                        key={v}
+                        className={i === avatar ? "selected" : ""}
+                        onClick={() => pick(i)}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
               {error}
               <button className="primary" disabled={r.busy}>
                 {modal === "profile"

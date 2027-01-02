@@ -15,6 +15,7 @@ export type Loto = {
   // Server time and rhyme of the latest draw, so every device sings the same.
   at: number;
   verse: number;
+  usedVerses?: Record<number, number[]>;
   paused: boolean;
   checking: boolean;
   claims: string[];
@@ -26,7 +27,12 @@ export type Loto = {
   winners: Winner[];
 };
 // A mark is the sheet index times 100 plus the number.
-export type Slip = { tickets: Ticket[]; colors: number[]; marks: number[] };
+export type Slip = {
+  tickets: Ticket[];
+  colors: number[];
+  marks: number[];
+  claimedLine?: number[];
+};
 export type Slips = Record<string, Slip>;
 export const settings = (old?: Loto): Loto => ({
   mode: old?.mode ?? "ho",
@@ -36,6 +42,7 @@ export const settings = (old?: Loto): Loto => ({
   called: [],
   at: 0,
   verse: 0,
+  usedVerses: old?.usedVerses ?? {},
   paused: false,
   checking: false,
   claims: [],
@@ -57,6 +64,22 @@ export function timeline(l: Loto) {
   const verse = openers[l.called.length % openers.length][1];
   const call = verse + c.verses[l.verse][2];
   return { verse, call, heard: call + c.heard, end: call + c.length };
+}
+// Leave time for Web Audio to align to the next beat.
+export function callEndsAt(l: Loto) {
+  return l.called.length ? l.at + timeline(l).end * 1000 + 500 : 0;
+}
+export function pickVerse(l: Loto, n: number) {
+  const history = (l.usedVerses ??= {});
+  const used = history[n] ?? [];
+  const choices = calls[n - 1].verses.map((_, i) => i);
+  const cycle = used.length >= choices.length ? [] : used;
+  const available = choices.filter(
+    (i) => !cycle.includes(i) && (choices.length === 1 || i !== used.at(-1)),
+  );
+  const verse = available[random(available.length)];
+  history[n] = [...cycle, verse];
+  return verse;
 }
 export const checkTime = (l: Loto) =>
   l.assist ? Math.round(timeline(l).heard) + 10 : claimTime;
@@ -169,7 +192,7 @@ export function draw(s: State, slips: Slips) {
   const n = left[random(left.length)];
   l.called.push(n);
   l.at = Date.now();
-  l.verse = random(calls[n - 1].verses.length);
+  l.verse = l.mode === "ho" ? pickVerse(l, n) : 0;
   l.checking =
     l.assist && s.players.some((p) => reached(slips[p.id], l.called));
   s.deadline = l.checking
@@ -191,6 +214,7 @@ export function claim(s: State, slips: Slips, id: string) {
   if (l.assist) {
     if (!l.checking || !rows.some((row) => complete(row, l.called)))
       return "Hàng này còn số chưa gọi";
+    slip.claimedLine = rows.find((row) => complete(row, l.called));
     finishLoto(s, slips);
     return "";
   }
@@ -203,7 +227,8 @@ export function claim(s: State, slips: Slips, id: string) {
     l.called.length > 0 &&
     Date.now() < l.at + (timeline(l).heard - 1) * 1000;
   const heard = unheard ? l.called.slice(0, -1) : l.called;
-  if (!rows.some((row) => complete(row, heard))) {
+  const line = rows.find((row) => complete(row, heard));
+  if (!line) {
     l.locks[id] = l.called.length + penalty;
     l.miss = {
       name: s.players.find((p) => p.id === id)!.name,
@@ -211,6 +236,7 @@ export function claim(s: State, slips: Slips, id: string) {
     };
     return "Kinh hụt! Hàng này có số chưa gọi";
   }
+  slip.claimedLine = line;
   l.claims.push(id);
   if (!l.checking) {
     l.called = heard;
@@ -232,13 +258,13 @@ export function finishLoto(s: State, slips: Slips) {
   const l = s.loto!;
   if (s.phase !== "playing") return;
   l.winners = s.players.flatMap((p) => {
-    const line = reached(slips[p.id], l.called);
+    const line = slips[p.id].claimedLine ?? reached(slips[p.id], l.called);
     return line && (l.assist || l.claims.includes(p.id))
       ? [{ id: p.id, name: p.name, line }]
       : [];
   });
   l.checking = false;
-  const share = Math.ceil(l.pot / l.winners.length);
+  const share = l.winners.length ? Math.ceil(l.pot / l.winners.length) : 0;
   for (const p of s.players) {
     const win = l.winners.some((v) => v.id === p.id);
     p.place = win ? 1 : 2;

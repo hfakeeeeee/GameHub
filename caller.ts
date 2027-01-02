@@ -56,23 +56,26 @@ export function createCaller(mode: Loto["mode"]) {
     openers.forEach((_, i) => void opener("o" + i).catch(() => {}));
   }
   // Plays clips back to back. Each pair holds a clip and its start in seconds.
-  function say(clips: [AudioBuffer, number][], length: number) {
+  function say(clips: [AudioBuffer, number][], length: number, elapsed = 0) {
     hush();
     // Lines were cut against the beat, so they must also start on one.
     const now = ctx.currentTime + 0.04;
+    const target = now - elapsed;
     const at = started
-      ? started + Math.ceil((now - started) / beat) * beat
-      : now;
-    current = clips.map(([buffer, from]) => {
+      ? started + Math.ceil((target - started) / beat) * beat
+      : target;
+    current = clips.flatMap(([buffer, from]) => {
+      // Catch up within the opening phrase instead of delaying every clip.
+      const skip = Math.max(0, now - at - from);
+      if (skip >= buffer.duration) return [];
       const src = new AudioBufferSourceNode(ctx, { buffer });
       src.connect(voice);
-      src.start(at + from);
-      return src;
+      src.start(Math.max(now, at + from), skip);
+      return [src];
     });
     lead.gain.cancelScheduledValues(0);
-    lead.gain.setTargetAtTime(0.16, at - 0.02, 0.05);
+    lead.gain.setTargetAtTime(0.16, Math.max(now - 0.02, at - 0.02), 0.05);
     lead.gain.setTargetAtTime(1, at + length, 0.12);
-    return at - ctx.currentTime;
   }
   function hush() {
     for (const src of current) src.stop();
@@ -95,8 +98,8 @@ export function createCaller(mode: Loto["mode"]) {
       if (buffer && !current.length && ctx.state === "running")
         say([[buffer, 0]], buffer.duration);
     },
-    // Returns the delay before the call starts, or null when it stays silent.
-    async call(l: Loto, wanted: () => boolean) {
+    async call(l: Loto, wanted: () => boolean, late: number) {
+      const began = performance.now();
       const n = l.called[l.called.length - 1],
         name = String(n).padStart(2, "0"),
         t = timeline(l);
@@ -117,8 +120,14 @@ export function createCaller(mode: Loto["mode"]) {
         ).catch(() => null),
         new Promise<null>((done) => setTimeout(done, 1800, null)),
       ]);
-      if (!clips || !wanted() || ctx.state !== "running") return null;
-      return say(clips, t.end);
+      if (!clips || !wanted() || ctx.state !== "running") return;
+      const elapsed = late + (performance.now() - began) / 1000;
+      // Never start a plain number halfway through a word.
+      if (l.mode === "doc") {
+        const available = l.auto ? l.seconds : t.end + 0.5;
+        if (elapsed + clips[0][0].duration + 0.04 > available) return;
+        say(clips, t.end);
+      } else say(clips, t.end, elapsed);
     },
     close() {
       removeEventListener("pointerdown", resume);

@@ -250,7 +250,7 @@ export function Bonus({
         <Coins size={30} />
         <div>
           <strong>{wallet ? wallet.coins + " xu" : "… xu"}</strong>
-          <small role="status">
+          <small role="status" className={error ? "walletError" : undefined}>
             {error || "Dùng chung cho mọi trò, mở khung avatar"}
           </small>
         </div>

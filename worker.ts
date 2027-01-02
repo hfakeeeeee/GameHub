@@ -1,6 +1,7 @@
 import {
   settings,
   speeds,
+  callEndsAt,
   startLoto,
   draw,
   claim,
@@ -676,8 +677,11 @@ export class Room {
         return this.save();
       }
       if (s.phase === "playing" && !l.checking) {
-        if (m.action === "draw" && !l.auto && draw(s, this.data.slips))
-          return this.save();
+        if (m.action === "draw" && !l.auto) {
+          if (Date.now() < callEndsAt(l))
+            return fail("Chờ gọi xong số hiện tại nhé");
+          if (draw(s, this.data.slips)) return this.save();
+        }
         if (m.action === "pause" && l.auto && l.called.length < 90) {
           l.paused = !l.paused;
           s.deadline = l.paused ? 0 : nextDraw(l);

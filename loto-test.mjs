@@ -14,6 +14,8 @@ import {
   startLoto,
   timeline,
   nextDraw,
+  pickVerse,
+  callEndsAt,
   finishLoto,
 } from "./loto.ts";
 import { player } from "./shared.ts";
@@ -156,6 +158,32 @@ const win = (slip, called) => {
   assert(
     s.players.every((p) => p.place === 2 && p.earned === 0 && p.coins === 0),
   );
+}
+// A different row may also have been called, but only the marked row was claimed.
+{
+  const {
+    s,
+    slips,
+    ids: [a, b],
+  } = table([1, 2]);
+  const [other, marked] = slips[b].tickets[1];
+  s.loto.called = [...other, ...marked];
+  slips[b].marks = marked.map((n) => 100 + n);
+  slips[a].tickets = slips[b].tickets;
+  assert.equal(claim(s, slips, b), "");
+  slips[b].marks = [];
+  finishLoto(s, slips);
+  assert.deepEqual(s.loto.winners[0].line, marked);
+}
+{
+  let l = settings();
+  const verses = Array.from({ length: 12 }, () => {
+    l = settings(l);
+    return pickVerse(l, 33);
+  });
+  for (let i = 0; i < verses.length; i += 3)
+    assert.equal(new Set(verses.slice(i, i + 3)).size, 3);
+  assert(verses.every((v, i) => v !== verses[i - 1]));
 }
 const count = Number(process.argv[2] || 4);
 const code = Array.from(
@@ -301,7 +329,14 @@ if (count < 10) {
       clients.every((c) => c.state.loto.called.length === n + 1),
     );
     slow = Math.max(slow, Date.now() - t);
-    await sleep(85);
+    if (n === 0) {
+      host.send("draw");
+      await until(() => host.error);
+      assert.match(host.error, /Chờ gọi xong/);
+      assert.equal(host.state.loto.called.length, 1);
+    }
+    if (!clients.some(has))
+      await sleep(Math.max(0, callEndsAt(host.state.loto) - Date.now() + 30));
   }
   const called = host.state.loto.called;
   const wins = clients.filter(has);
@@ -323,6 +358,7 @@ if (count < 10) {
       // One winner stays silent, so the window runs out.
       const n = host.state.loto.called.length;
       while (clients.filter(has).length < 2) {
+        await sleep(Math.max(0, callEndsAt(host.state.loto) - Date.now() + 30));
         const k = host.state.loto.called.length;
         host.send("draw");
         await until(() =>
