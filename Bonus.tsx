@@ -44,7 +44,7 @@ const names = [
   "Quất",
 ];
 const emoji = ["", "🧧", "🌸", "", "🍉", "🏮", "🎆", "🍊"];
-function Picture({ symbol }: { symbol: number }) {
+export function Picture({ symbol }: { symbol: number }) {
   if (symbol === 3)
     return (
       <svg viewBox="0 0 40 40" aria-hidden>

@@ -11,6 +11,14 @@ import {
   waitPoker,
 } from "./poker";
 import {
+  advanceHorse,
+  hurryHorse,
+  moveHorse,
+  rollHorse,
+  stake,
+  startHorse,
+} from "./horse";
+import {
   newShoe,
   holds,
   dealFunded,
@@ -115,6 +123,8 @@ type Data = {
   state: State;
   sessions: Record<string, string>;
 };
+const ledger = (game: State["game"]) =>
+  game === "loto" ? "loto" : game === "horse" ? "ca-ngua" : "tien-len";
 const initial = (): Data => ({
   shoe: [],
   slips: {},
@@ -327,6 +337,7 @@ export class Room {
     )
       return;
     this.data.recorded = s.round;
+    if (s.horse && !s.horse.coins) return;
     const rows = s.players.flatMap((p) => {
       const account = this.data.accounts[p.id];
       return account && !p.bot
@@ -342,7 +353,7 @@ export class Room {
     });
     if (rows.length) {
       this.queue.push({
-        game: s.game === "loto" ? "loto" : "tien-len",
+        game: ledger(s.game),
         match: crypto.randomUUID(),
         at: new Date().toISOString(),
         rows,
@@ -518,6 +529,7 @@ export class Room {
     });
     delete this.s.bj;
     delete this.s.pk;
+    delete this.s.horse;
     this.data.shoe = [];
     this.data.hands = {};
     this.data.slips = {};
@@ -546,10 +558,12 @@ export class Room {
         ? p.paid
         : s.game === "cards"
           ? (p.place || s.players.length) - 1
-          : 0;
+          : s.horse?.coins
+            ? stake * (s.players.length - 1)
+            : 0;
     if (!cost) return;
     this.queue.push({
-      game: s.game === "loto" ? "loto" : "tien-len",
+      game: ledger(s.game),
       match: crypto.randomUUID(),
       at: new Date().toISOString(),
       rows: [
@@ -589,11 +603,14 @@ export class Room {
         s.players.find((v) => !v.bot && !v.away && v !== p)?.id ??
         s.players.find((v) => !v.bot && v !== p)?.id ??
         "";
-    if (s.game === "cards" && s.phase !== "waiting") {
+    if ((s.game === "cards" || s.horse) && s.phase !== "waiting") {
       p.bot = true;
       p.away = 0;
       p.ready = true;
-      if (s.active === id) schedule(s);
+      if (s.active === id) {
+        if (s.horse) hurryHorse(s);
+        else schedule(s);
+      }
       return;
     }
     s.players = s.players.filter((v) => v.id !== id);
@@ -633,7 +650,8 @@ export class Room {
         if (s.loto!.checking || s.loto!.called.length === 90)
           finishLoto(s, this.data.slips);
         else draw(s, this.data.slips);
-      } else if (s.game === "dice") this.roll();
+      } else if (s.horse) advanceHorse(s);
+      else if (s.game === "dice") this.roll();
       else
         play(
           s,
@@ -734,9 +752,11 @@ export class Room {
             ? (m.game as "blackjack" | "poker")
             : m.game === "loto"
               ? "loto"
-              : m.game === "dice"
-                ? "dice"
-                : "cards";
+              : m.game === "horse"
+                ? "horse"
+                : m.game === "dice"
+                  ? "dice"
+                  : "cards";
         if (betting(game) && (!this.env.DATABASE_URL || !m.guest))
           return fail(
             "Cần ví xu GameHub. Hãy mở trang qua HTTPS hoặc localhost.",
@@ -1026,11 +1046,21 @@ export class Room {
         p.ready = false;
         return this.save();
       }
-      if (m.action === "bot" && s.game === "cards" && s.players.length < 4) {
+      if (
+        m.action === "bot" &&
+        ["cards", "horse"].includes(s.game) &&
+        s.players.length < 4
+      ) {
         const i = Array.from({ length: 8 }, (_, i) => i).find(
           (i) => !s.players.some((v) => v.name === "Máy " + (i + 1)),
         )!;
         s.players.push(player("Máy " + (i + 1), (i + 3) % 8, true));
+        return this.save();
+      }
+      if (m.action === "horses" && s.game === "horse") {
+        if (m.count !== 2 && m.count !== 4) return fail("Số ngựa không hợp lệ");
+        s.horses = m.count;
+        for (const v of s.players) v.ready = v.bot;
         return this.save();
       }
       if (m.action === "rules" && s.game === "cards") {
@@ -1064,8 +1094,13 @@ export class Room {
         if (s.game === "poker") this.startPoker();
         else this.startBlackjack();
       } else if (s.game === "loto") this.data.slips = startLoto(s);
+      else if (s.game === "horse") startHorse(s);
       else if (s.game === "cards") this.data.hands = deal(s);
       else this.advance();
+    } else if (s.horse && m.action === "roll") {
+      if (!rollHorse(s, id)) return fail("Chưa đến lượt tung xúc xắc.");
+    } else if (s.horse && m.action === "move") {
+      if (!moveHorse(s, id, m.piece)) return fail("Ngựa này chưa đi được.");
     } else if (m.action === "play" && s.game === "cards") {
       if (!play(s, this.data.hands, p.id, m.cards))
         return fail("Nước bài không hợp lệ");

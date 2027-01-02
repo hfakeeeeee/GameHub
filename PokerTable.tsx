@@ -3,50 +3,13 @@ import { Clock3, Coins, Trophy, X } from "lucide-react";
 import { Face } from "./Face";
 import { avatars } from "./shared";
 import { formatCard } from "./blackjack";
-import {
-  blinds,
-  evaluate,
-  maxStack,
-  pokerLength,
-  pokerOptions,
-  turnSeconds,
-} from "./poker";
+import { evaluate, pokerLength, pokerOptions, turnSeconds } from "./poker";
 import type { Room } from "./connection";
 import "./blackjack.css";
 import "./poker.css";
 
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
 const tone = (n: number) => (n > 0 ? "positive" : n < 0 ? "negative" : "");
-export function PokerRules() {
-  return (
-    <div className="rules bjRules">
-      <h3>Poker Texas Hold’em · 2–9 người</h3>
-      <p>
-        Mỗi người có 2 lá riêng, cả bàn dùng chung 5 lá. Ai ghép được 5 lá mạnh
-        nhất thì ăn pot, hoặc ăn luôn khi mọi người khác bỏ bài.
-      </p>
-      <p>
-        Có 4 vòng cược: trước khi mở bài, sau 3 lá đầu, sau lá thứ 4 và sau lá
-        thứ 5. Đến lượt thì Bỏ, Xem, Theo hoặc Tố. Mỗi lượt có {turnSeconds}{" "}
-        giây, hết giờ tự Xem nếu không phải trả thêm, còn lại thì bỏ bài.
-      </p>
-      <p>
-        Cược bằng xu trong ví GameHub, cần ít nhất 2 xu và mang tối đa{" "}
-        {maxStack} xu mỗi ván. Hai người sau nút D phải đặt trước{" "}
-        {blinds.map((b) => b.join("/")).join(", rồi ")} xu, tăng sau mỗi 5 ván.
-        Trận có tối đa {pokerLength} ván.
-      </p>
-      <p>
-        Tất tay khi thiếu xu thì chỉ tranh phần pot mình theo được, phần còn lại
-        thành pot phụ. Bài bằng nhau thì chia đều.
-      </p>
-      <p>
-        Từ yếu đến mạnh: mậu thầu, đôi, hai đôi, sám cô, sảnh, thùng, cù lũ, tứ
-        quý, thùng phá sảnh. Chất bài không phân cao thấp.
-      </p>
-    </div>
-  );
-}
 function Card({
   c,
   win,

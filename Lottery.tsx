@@ -24,7 +24,6 @@ import {
   timeline,
   checkTime,
   callEndsAt,
-  claimTime,
   lastTime,
   type Loto,
 } from "./loto";
@@ -36,28 +35,6 @@ import "@fontsource/anton/400.css";
 import "./loto.css";
 import "./stage.css";
 
-export function LotoRules() {
-  return (
-    <div className="rules">
-      <h3>Lô tô · 1–90</h3>
-      <p>
-        Mỗi người chơi 1 đến 3 tờ, chọn ở phòng chờ. Nghe số nào thì chạm số đó
-        trên tờ để đặt hạt. Chạm lần nữa để bỏ hạt. Máy không nhắc, nên nhớ lắng
-        nghe.
-      </p>
-      <p>
-        Đủ 5 số trên một hàng ngang, bấm Kinh. Người khác cũng đủ hàng có{" "}
-        {claimTime} giây để kinh theo. Lỡ đặt hạt vào số chưa gọi mà bấm Kinh là
-        kinh hụt, phải chờ thêm 3 số.
-      </p>
-      <p>
-        Mỗi tờ tốn 1 xu, gom vào hũ cho những người kinh chia nhau. Không ai
-        kinh thì hoàn lại xu. Ví chạm −10 xu vẫn được chơi 1 tờ miễn phí. Người
-        thắng được thêm 3 điểm.
-      </p>
-    </div>
-  );
-}
 const modes = [
   {
     id: "ho",

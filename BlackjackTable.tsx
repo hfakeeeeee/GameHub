@@ -26,57 +26,6 @@ import type { Room } from "./connection";
 import "./blackjack.css";
 
 const signed = (n: number) => (n > 0 ? "+" + n : String(n));
-export function BlackjackRules({ mode }: { mode?: "vn" | "international" }) {
-  if (!mode)
-    return (
-      <>
-        <BlackjackRules mode="vn" />
-        <BlackjackRules mode="international" />
-      </>
-    );
-  if (mode === "vn")
-    return (
-      <div className="rules bjRules">
-        <h3>Xì Dách Việt Nam · 2–7 người</h3>
-        <p>
-          Chủ phòng cầm cái trước, sau đó luân phiên qua các ghế đủ xu. Dùng ví
-          GameHub. Cái giữ đủ xu để trả cả bàn. Đặt bội số của 2 trong 30 giây
-          hoặc nghỉ ván. Thắng ăn 1:1 từ cái, hòa hoàn xu.
-        </p>
-        <p>
-          Át tính 1 hoặc 11. J, Q, K tính 10. Từ 16 được dừng. Quá 21 là quắc,
-          người chơi quắc thua kể cả khi cái quắc. Xì bàn (hai Át) mạnh hơn xì
-          dách (Át và lá 10 điểm), rồi đến ngũ linh (5 lá không quắc, ít điểm
-          hơn thắng), cuối cùng so điểm.
-        </p>
-        <p>
-          Cái đủ 16 được xét riêng từng người rồi rút tiếp, hoặc xét hết. Kết
-          quả đã xét giữ nguyên. Hết 20 giây tự rút nếu thiếu tuổi, đủ tuổi tự
-          dừng hoặc xét hết.
-        </p>
-      </div>
-    );
-  return (
-    <div className="rules bjRules">
-      <h3>Blackjack · 1–7 người</h3>
-      <p>
-        Mỗi trận tối đa {matchLength} ván. Dùng trực tiếp ví GameHub. Đặt bội số
-        của {minBet} trong 30 giây hoặc nghỉ ván. Ví tạm giữ tối đa 4 lần mức
-        đặt để có thể tách và gấp đôi. Phần dư được hoàn khi chốt ván.
-      </p>
-      <p>
-        Thắng máy bằng cách gần 21 hơn mà không vượt 21. Át tính 1 hoặc 11, J Q
-        K tính 10. Máy dừng từ 17, kể cả 17 mềm. Thắng nhận lãi 1:1, blackjack
-        tự nhiên trả 3:2, hòa hoàn xu.
-      </p>
-      <p>
-        Mỗi lượt có 20 giây, hết giờ tự dừng. Với 2 lá, gấp đôi để nhận đúng 1
-        lá nữa hoặc tách 2 lá cùng hạng một lần. Tách Át chỉ rút thêm 1 lá mỗi
-        tay. Sau khi tách, 21 tính thắng thường.
-      </p>
-    </div>
-  );
-}
 function Fan({ cards, hidden = false }: { cards: number[]; hidden?: boolean }) {
   const shown = hidden ? [...cards, -1] : cards;
   return (

@@ -23,24 +23,53 @@ import { avatars } from "./shared";
 
 import { useRoom, initialCode } from "./connection";
 
-import { BlackjackRules } from "./BlackjackTable";
-import { PokerRules } from "./PokerTable";
-import { LotoRules } from "./Lottery";
-const games = [
-  ["Tiến lên miền Nam", "2–4", "Đánh hết 13 lá bài trước đối thủ."],
-  [
-    "Lô tô",
-    "2–100",
-    "Nghe hò lô tô, đặt hạt lên số được gọi và hô kinh khi đủ hàng.",
-  ],
-  ["Blackjack", "1–7", "Xì Dách Việt Nam hoặc Blackjack quốc tế."],
-  ["Cờ cá ngựa", "2–4", "Tung xúc xắc, đưa cả đội ngựa về đích."],
-  ["Poker", "2–9", "Texas Hold’em cược bằng xu, tối đa 15 ván."],
-  [
-    "Cờ tỉ phú",
-    "2–6",
-    "Khám phá bản đồ văn phòng, giao dịch và tích lũy tài sản.",
-  ],
+import { GuideBook, Preview, type Info } from "./Guide";
+const games: Info[] = [
+  {
+    title: "Tiến lên miền Nam",
+    people: "2–4",
+    about: "Đánh hết 13 lá bài trước đối thủ.",
+    time: "Khoảng 5 phút một ván",
+    coins: "Về sau trả 1 đến 3 xu",
+    game: "cards",
+  },
+  {
+    title: "Lô tô",
+    people: "2–100",
+    about: "Nghe hò lô tô, đặt hạt lên số được gọi và hô kinh khi đủ hàng.",
+    time: "Khoảng 5 phút một ván",
+    coins: "1 xu mỗi tờ",
+    game: "loto",
+  },
+  {
+    title: "Blackjack",
+    people: "1–7",
+    about: "Xì Dách Việt Nam hoặc Blackjack quốc tế.",
+    time: "Tối đa 5 ván một trận",
+    coins: "Cược từ 2 xu",
+    game: "blackjack",
+  },
+  {
+    title: "Cờ cá ngựa",
+    people: "2–4",
+    about: "Tung xúc xắc, đá ngựa đối thủ và đưa cả đội về chuồng.",
+    time: "10–15 phút với 2 ngựa",
+    coins: "Về sau trả 2 đến 6 xu",
+    game: "horse",
+  },
+  {
+    title: "Poker",
+    people: "2–9",
+    about: "Texas Hold’em, ghép 5 lá mạnh nhất để ăn pot.",
+    time: "Tối đa 15 ván một trận",
+    coins: "Cần ít nhất 2 xu",
+    game: "poker",
+  },
+  {
+    title: "Cờ tỉ phú",
+    people: "2–6",
+    about: "Khám phá bản đồ văn phòng, giao dịch và tích lũy tài sản.",
+  },
 ];
 const art = (i: number) => ({
   backgroundPosition: (i % 3) * 50 + "% " + Math.floor(i / 3) * 100 + "%",
@@ -71,46 +100,6 @@ function Modal({
         {children}
       </section>
     </dialog>
-  );
-}
-function Rules() {
-  return (
-    <div className="rules">
-      <p>
-        Ai hết bài trước sẽ thắng. Ván đầu phải mở bằng 3♠ hoặc bộ có 3♠. Từ ván
-        sau, người về nhất được mở bằng bất kỳ bộ hợp lệ nào. Nếu ghế đó đã bị
-        xóa, bàn trở lại luật 3♠.
-      </p>
-      <p>
-        Thứ tự từ 3 đến 2, cùng số thì ♠ &lt; ♣ &lt; ♦ &lt; ♥. Đánh lẻ, đôi, sám
-        hoặc sảnh từ 3 lá, không có 2. Đỡ bằng bộ cùng loại, cùng độ dài và lá
-        cao nhất lớn hơn.
-      </p>
-      <p>
-        Ba đôi thông chặt một lá 2. Tứ quý chặt một hoặc đôi 2, ba đôi thông.
-        Bốn đôi thông chặt được cả tứ quý. Các bộ này đều phải đúng lượt và
-        không dùng 2 trong đôi thông.
-      </p>
-      <p>
-        Bỏ lượt phải chờ vòng mới. Hết giờ máy tự bỏ hoặc đánh lá thấp nhất nếu
-        mở vòng. Khi người vừa về không bị chặn, người còn bài kế tiếp mở vòng.
-      </p>
-      <p>
-        Tới trắng với sảnh rồng, tứ quý heo, ba tứ quý, sáu đôi hoặc năm đôi
-        thông. Nếu trùng, ưu tiên tay có lá thấp nhất. Người thắng nhận 4 điểm
-        từ mỗi người còn lại.
-      </p>
-      <p>
-        Ván thường, hạng 2, 3, 4 lần lượt chuyển 1, 2, 3 điểm cho hạng nhất.
-        Cóng thêm 3 điểm. Thối hoặc bị chặt mất 1 cho heo đen, 2 cho heo đỏ, 3
-        cho ba đôi thông, 4 cho tứ quý, 5 cho bốn đôi thông. Thối tính cho người
-        cuối, ưu tiên tứ quý rồi xét dãy đôi. Chặt chồng cộng dồn mức phạt nếu
-        bật. Điểm chỉ dùng trong phòng. Hết ván, xu cộng hoặc trừ đúng bằng điểm
-        của bạn, thấp nhất là −10 xu. Rời giữa ván vẫn bị trừ xu. Hết xu thì
-        điểm danh hoặc chơi Lật hình Tết ở trang chủ. Mở Kho xu để xem phạm vi
-        lưu. Xu không thể mua, tặng hay đổi ra tiền.
-      </p>
-    </div>
   );
 }
 function App() {
@@ -284,7 +273,7 @@ function App() {
               </div>
             </div>
             <div className="grid">
-              {games.map(([title, size], i) =>
+              {games.map(({ title, people, game }, i) =>
                 !filter || filter === [1, 3, 1, 2, 1, 2][i] ? (
                   <button
                     className="tile"
@@ -296,15 +285,15 @@ function App() {
                   >
                     <div className="cover">
                       <div className="art" style={art(i)} />
-                      <span className={i > 2 && i !== 4 ? "tag" : "tag live"}>
-                        {i > 2 && i !== 4 ? "Sắp ra mắt" : "Chơi ngay"}
+                      <span className={game ? "tag live" : "tag"}>
+                        {game ? "Chơi ngay" : "Sắp ra mắt"}
                       </span>
                     </div>
                     <div className="desc">
                       <strong>{title}</strong>
                       <span>
                         <UsersRound size={15} />
-                        {size} người
+                        {people} người
                         <ChevronRight size={17} />
                       </span>
                     </div>
@@ -330,9 +319,11 @@ function App() {
                     ? "Rời giữa ván thì bài của bạn bị bỏ và số xu đã cược ở lại pot. Nếu đã tất tay, ván vẫn tính thắng thua."
                     : r.data?.state.game === "blackjack"
                       ? "Khi đã chốt đặt xu, rời bàn vẫn tính thắng thua. Máy sẽ tự chơi phần còn lại."
-                      : r.data?.state.game === "dice"
-                        ? "Bạn sẽ rời bàn xúc xắc."
-                        : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
+                      : r.data?.state.game === "horse"
+                        ? "Nếu rời giữa ván, máy đi tiếp thay bạn và bạn bị trừ xu như người về cuối. Ván có máy chơi cùng thì không trừ xu."
+                        : r.data?.state.game === "dice"
+                          ? "Bạn sẽ rời bàn xúc xắc."
+                          : "Nếu rời giữa ván Tiến lên, máy chơi thay bạn và bạn bị trừ xu như người về cuối."}
               </p>
               <button
                 className="primary"
@@ -345,67 +336,32 @@ function App() {
               </button>
             </>
           ) : modal === "help" ? (
-            <>
-              <h2>Hướng dẫn</h2>
-              <p>
-                Tạo phòng rồi gửi liên kết, mã hoặc QR cho bạn bè. Khi mọi người
-                sẵn sàng, chủ phòng bắt đầu ván.
-              </p>
-              {r.data?.state.game === "poker" ? (
-                <PokerRules />
-              ) : r.data?.state.game === "blackjack" ? (
-                <BlackjackRules mode={r.data.state.bjMode ?? "international"} />
-              ) : r.data?.state.game === "loto" ? (
-                <LotoRules />
-              ) : (
-                <>
-                  <h3>Tiến lên miền Nam</h3>
-                  <Rules />
-                  {!r.data && (
-                    <>
-                      <LotoRules />
-                      <BlackjackRules />
-                      <PokerRules />
-                    </>
-                  )}
-                </>
-              )}
-            </>
+            <GuideBook
+              start={
+                r.data
+                  ? (
+                      {
+                        cards: "cards",
+                        dice: "cards",
+                        loto: "loto",
+                        poker: "poker",
+                        horse: "horse",
+                        blackjack: r.data.state.bjMode ?? "international",
+                      } as const
+                    )[r.data.state.game]
+                  : undefined
+              }
+            />
           ) : modal === "info" ? (
-            <>
-              <div className="art preview" style={art(index)} />
-              <h2>{games[index][0]}</h2>
-              <p>
-                {games[index][1]} người · {games[index][2]}
-              </p>
-              {index <= 2 || index === 4 ? (
-                <>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      choose(
-                        ["cards", "loto", "blackjack", "", "poker"][index],
-                      );
-                      setBjMode("vn");
-                      show("create");
-                    }}
-                  >
-                    Tạo phòng <ArrowRight />
-                  </button>
-                  {index === 4 ? (
-                    <PokerRules />
-                  ) : index === 2 ? (
-                    <BlackjackRules />
-                  ) : index === 1 ? (
-                    <LotoRules />
-                  ) : (
-                    <Rules />
-                  )}
-                </>
-              ) : (
-                <strong>Sắp ra mắt</strong>
-              )}
-            </>
+            <Preview
+              info={games[index]}
+              art={art(index)}
+              onCreate={(mode) => {
+                choose(games[index].game!);
+                setBjMode(mode);
+                show("create");
+              }}
+            />
           ) : (
             <form
               onSubmit={(e) => {
@@ -444,6 +400,7 @@ function App() {
                     <option value="cards">Tiến lên miền Nam</option>
                     <option value="loto">Lô tô</option>
                     <option value="blackjack">Blackjack</option>
+                    <option value="horse">Cờ cá ngựa</option>
                     <option value="poker">Poker</option>
                     <option value="dice">Tung xúc xắc · Chơi thử</option>
                   </select>

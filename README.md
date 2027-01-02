@@ -14,7 +14,8 @@ Với Tiến lên, chọn Tạo phòng, nhập tên rồi bấm Thêm máy để
 - Trong phòng chờ, chủ phòng được khóa phòng, mời người chơi ra và chuyển quyền. Khung chat giữ 30 tin nhắn gần nhất trong phòng. Tối đa 4 tin trong 5 giây mỗi ghế.
 - Tung xúc xắc là vòng thử kết nối tùy chọn trong mục Tạo phòng.
 - Sau khi mất kết nối, tải lại cùng tab để lấy lại ghế trong 90 giây. Khi người chơi rời hẳn hoặc hết hạn giữ ghế trong ván Tiến lên, máy tiếp quản ghế đó. Quyền chủ phòng chuyển cho người thật còn lại, ưu tiên người đang kết nối. Phòng được dọn khi không còn người thật.
-- Cờ cá ngựa và Cờ tỉ phú mới có thẻ giới thiệu.
+- Cờ tỉ phú mới có thẻ giới thiệu.
+- Bấm một trò ở trang chủ để xem giới thiệu kèm hướng dẫn từng bước, hoặc nút dấu hỏi để xem hướng dẫn mọi trò. Hình minh họa vẽ bằng chính lá bài và bàn cờ của trò chơi, nằm trong `Guide.tsx`. Đổi luật thì sửa cả tệp này. `npm run test:guide` mở mọi bước ở 5 cỡ màn hình để chắc không phải cuộn.
 
 ## Ví xu
 
@@ -53,6 +54,16 @@ Texas Hold’em No Limit cho 2–9 người thật, cược bằng ví xu GameHu
 - Khi bắt đầu ván, máy chủ giữ số xu mang vào rồi mới chia, hết ván hoàn lại và cộng trừ kết quả. Nếu ví vừa bị tiêu ở phòng khác, ván bị hủy rồi chia lại, không ai mất xu. Nếu database chậm, phòng thử lại mỗi 5 giây, không trừ hai lần.
 - Rời giữa ván thì bỏ bài, xu đã cược ở lại pot. Đã tất tay thì ván vẫn tính. Người mất mạng không được chia ván sau cho tới khi vào lại. Bài riêng và bộ bài chỉ nằm trên máy chủ cho tới lúc ngửa.
 - Chạy `npm run test:poker` để kiểm tra luật. Chạy `npm run test:poker:wallet` và `npm run test:poker:ui` với Worker, Vite local và nhánh Neon development để kiểm tra ví và giao diện.
+
+## Cờ cá ngựa
+
+2–4 người, thêm được máy. Chủ phòng chọn 2 ngựa (mặc định) hoặc 4 ngựa mỗi người.
+
+- Tung 1 hoặc 6 để ra quân. Ra 6 được tung thêm. Không nhảy qua ngựa nào đang chắn đường. Dừng đúng ô có ngựa đối thủ thì đá con đó về chuồng xuất phát.
+- Đi hết 56 ô thì vào đường lên chuồng 6 ô, phải tung vừa đủ số. Ai đưa cả đội vào các ô trong cùng trước thì thắng, những người còn lại xếp hạng theo quãng đường đã đi.
+- Hạng nhì, ba, tư trả người thắng 2, 4, 6 xu. Bàn có máy từ đầu thì không tính xu và không lên bảng xếp hạng. Rời giữa ván thì máy đi thay và người rời trả như hạng bét.
+- Mỗi lượt có 15 giây, hết giờ máy tung và đi giúp. Xúc xắc do máy chủ tung.
+- Chạy `npm run test:horse` để kiểm tra luật. `npm run test:horse:ui` cần Worker và Vite local, `npm run test:horse:wallet` cần thêm nhánh Neon development và chạy khoảng 3 phút.
 
 ## Lô tô
 

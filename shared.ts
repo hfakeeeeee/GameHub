@@ -4,6 +4,7 @@ export const boards = {
   loto: "Lô tô",
   blackjack: "Blackjack",
   poker: "Poker",
+  "ca-ngua": "Cờ cá ngựa",
   memory: "Lật hình Tết",
 };
 export type Board = keyof typeof boards;
@@ -94,11 +95,14 @@ export type State = {
   seq: number;
   chat: { id: string; name: string; text: string; at: number }[];
 
-  game: "cards" | "dice" | "loto" | "blackjack" | "poker";
+  game: "cards" | "dice" | "loto" | "blackjack" | "poker" | "horse";
   walletMessage?: string;
   bjMode?: "vn" | "international";
   bj?: import("./blackjack").Blackjack;
   pk?: import("./poker").Poker;
+  // Horses per player, chosen in the lobby.
+  horses?: 2 | 4;
+  horse?: import("./horse").Horse;
   loto?: import("./loto").Loto;
   active: string;
   first: number | null;
@@ -119,7 +123,7 @@ export const minBet = 2;
 export const betting = (game: State["game"]) =>
   game === "blackjack" || game === "poker";
 export const seatLimit = (game: State["game"]) =>
-  ({ cards: 4, dice: 4, loto: 100, blackjack: 7, poker: 9 })[game];
+  ({ cards: 4, dice: 4, loto: 100, blackjack: 7, poker: 9, horse: 4 })[game];
 export function walletIssue(s: State) {
   if (!betting(s.game)) return "";
   if (s.walletMessage !== undefined) return s.walletMessage;

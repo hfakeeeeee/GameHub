@@ -1,0 +1,612 @@
+dialog:has(.gPreview),
+dialog:has(.gBook) {
+  width: min(1040px, 96vw);
+  height: min(640px, 96dvh);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+}
+dialog:has(.gPreview.soon) {
+  width: min(430px, 94vw);
+  height: auto;
+}
+dialog:has(.gPreview) > section,
+dialog:has(.gBook) > section {
+  height: 100%;
+  padding: 28px;
+}
+.gPreview {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: 30px;
+  height: 100%;
+}
+.gPreview.soon {
+  display: block;
+}
+.gAbout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+.gAbout .art {
+  width: 200px;
+  max-width: 100%;
+  border-radius: 22px;
+}
+.gAbout h2 {
+  margin: 0;
+}
+.gAbout p {
+  margin: 8px 0 0;
+}
+.gAbout ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 9px;
+  color: #d5dcf0;
+  font-size: 15px;
+}
+.gAbout li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.gAbout li svg {
+  flex: none;
+  color: var(--yellow);
+}
+dialog .gAbout .primary {
+  margin: auto 0 5px;
+}
+.gHow,
+.gBook {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.gHow {
+  padding-right: 52px;
+}
+.gBook h2 {
+  margin: 0;
+}
+.gTabs {
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gTabs button {
+  min-height: 38px;
+  padding: 6px 13px;
+  font-size: 14px;
+}
+.guide {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  touch-action: pan-y;
+  user-select: none;
+}
+.gScene {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% 40%, #147260, #07443d 75%);
+  box-shadow: inset 0 0 0 1px #ffffff1a;
+}
+.gStage {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqh;
+  padding: 10px 14px;
+  overflow: hidden;
+  animation: gIn 0.3s;
+  --w: clamp(24px, min(22cqh, 12.5cqw), 84px);
+}
+@keyframes gIn {
+  from {
+    opacity: 0;
+  }
+}
+.gPause {
+  position: absolute;
+  right: 0;
+  top: -6px;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: #2a3358;
+}
+.gText {
+  position: relative;
+  flex: none;
+  height: 104px;
+}
+.gText h3 {
+  margin: 0 0 6px;
+  padding-right: 44px;
+  font-size: 19px;
+}
+.gText p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #c9d2ea;
+}
+.gNav,
+.gNav div,
+.gLine,
+.gCards {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gNav {
+  flex: none;
+  justify-content: space-between;
+  gap: 6px;
+}
+.gNav div {
+  min-width: 0;
+}
+.gNav > button {
+  flex: none;
+  width: 52px;
+  padding: 0;
+}
+.gNav > button:disabled {
+  opacity: 0.35;
+}
+.gNav div button {
+  width: 26px;
+  min-height: 32px;
+  padding: 0;
+  background: none;
+}
+.gNav div button::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 9px;
+  background: #57628a;
+  transition:
+    width 0.2s,
+    background-color 0.2s;
+}
+.gNav div button[aria-current]::before {
+  width: 22px;
+  background: var(--yellow);
+}
+.gRow {
+  display: grid;
+  justify-items: center;
+  gap: 2.5cqh;
+  max-width: 100%;
+}
+.gRow > small,
+.gTag {
+  font-size: clamp(12px, 5cqh, 16px);
+  font-weight: 800;
+  color: #d9efe8;
+  text-align: center;
+}
+.gTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 14px;
+  border-radius: 20px;
+  background: #052d2ae0;
+  color: #ffdf89;
+}
+.gTag.good {
+  background: #5ff0b8;
+  color: #06382a;
+}
+.gTag.bad {
+  background: #ffb3bb;
+  color: #5c0f1c;
+}
+.gCards {
+  gap: 5px;
+  max-width: 100%;
+}
+.gCards > div {
+  flex: none;
+  border-radius: 8px;
+  animation: gDeal 0.32s ease-out calc(var(--i) * 55ms) backwards;
+  transition: transform 0.25s;
+}
+.gCards.fan > div + div {
+  margin-left: calc(var(--w) * -0.45 - 5px);
+}
+.gCards.fan:has(> :nth-child(9)) > div + div {
+  margin-left: calc(var(--w) * -0.56 - 5px);
+}
+.gCards.good .face {
+  box-shadow: 0 0 0 3px #ffd252;
+}
+.gCards.bad,
+.gCards.dim {
+  opacity: 0.55;
+}
+.gCards .bjBack {
+  border-width: 2px;
+}
+@keyframes gDeal {
+  from {
+    opacity: 0;
+    transform: translateY(-22px);
+  }
+}
+.gArrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(70%, 340px);
+  font-weight: 800;
+  color: #ffdf89;
+}
+.gArrow i {
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, #ffdf8933, #ffdf89);
+  position: relative;
+}
+.gArrow i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border: solid #ffdf89;
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
+.gLine {
+  gap: clamp(8px, 3cqw, 22px);
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.gLine.wide {
+  flex-wrap: nowrap;
+  width: 100%;
+  height: 100%;
+}
+.gCol {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  flex: none;
+  width: 92px;
+}
+.gStage .hsDie {
+  width: clamp(40px, 22cqh, 76px);
+}
+.gStage .hsBoard {
+  height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 10px;
+}
+.gLine.wide .hsBoard {
+  flex: 1;
+}
+.gStage .hsToken {
+  transition: transform 0.45s ease-in-out;
+}
+.gSeats {
+  display: flex;
+  justify-content: center;
+  gap: clamp(5px, 2cqw, 14px);
+  width: 100%;
+}
+.gSeats > div {
+  flex: 0 1 128px;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: clamp(5px, 3.5cqh, 14px) 5px;
+  border-radius: 14px;
+  background: #032725c9;
+  border: 2px solid transparent;
+  text-align: center;
+}
+.gSeats span {
+  font-size: clamp(19px, 11cqh, 32px);
+}
+.gSeats strong {
+  font-size: clamp(12px, 5cqh, 16px);
+}
+.gSeats small {
+  font-size: clamp(11px, 4.6cqh, 15px);
+  color: #cfe6df;
+}
+.gSeats .good {
+  border-color: #5ff0b8;
+}
+.gSeats .good small {
+  color: #7dffd0;
+}
+.gSeats .bad small {
+  color: #ffa9b4;
+}
+.gSeats .dim {
+  opacity: 0.55;
+}
+.gPress {
+  padding: 7px 15px;
+  border-radius: 12px;
+  background: #252c45;
+  font-weight: 800;
+  font-size: clamp(12px, 5.5cqh, 16px);
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
+}
+.gPress.on {
+  background: var(--yellow);
+  color: #24210f;
+  transform: scale(1.1);
+}
+.gStage .bjToken {
+  width: clamp(48px, 27cqh, 84px);
+  font-size: clamp(16px, 9cqh, 25px);
+}
+.gTicket {
+  width: min(100%, 78cqh * 1.9, 430px);
+  padding: 5px;
+  border-radius: 9px;
+  background: #ffcf5a;
+}
+.gTicket > div {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  border-radius: 5px;
+}
+.gTicket > div.win {
+  box-shadow: 0 0 0 3px #e0364f;
+}
+.gTicket span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(20px, 12.5cqh, 40px);
+  border: 1px solid #a66d12;
+  background: #fffaf0;
+  color: #1b2338;
+  font-weight: 900;
+  font-size: clamp(11px, 6.5cqh, 20px);
+}
+.gTicket .blank {
+  background: #ffdd8a;
+}
+.gTicket .on::after {
+  content: "";
+  position: absolute;
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e0364fa6;
+  animation: gPop 0.25s;
+}
+@keyframes gPop {
+  from {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+.gStack {
+  position: relative;
+  width: min(74%, 60cqh * 1.7);
+  height: 62cqh;
+}
+.gStack > div {
+  position: absolute;
+  inset: 0 0 auto;
+  transform: translate(calc(var(--i) * 12px), calc(var(--i) * 11cqh));
+  animation: gIn 0.3s;
+}
+.gStack .gTicket {
+  width: 100%;
+  box-shadow: 0 3px 9px #0006;
+}
+.gBall {
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 25cqh, 74px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #ffdf7f 75%);
+  color: #a81f3b;
+  font-weight: 1000;
+  font-size: clamp(18px, 12cqh, 34px);
+  animation: gPop 0.3s;
+}
+.gMemory {
+  display: grid;
+  grid-template-columns: repeat(3, clamp(44px, 32cqh, 96px));
+  gap: 8px;
+}
+.gMemory span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: #b3263c;
+  color: #ffdf89;
+  font-weight: 900;
+}
+.gMemory .up {
+  background: #fff6df;
+}
+.gMemory svg {
+  width: 78%;
+  height: 78%;
+}
+@media (max-width: 800px) {
+  dialog:has(.gPreview:not(.soon)),
+  dialog:has(.gBook) {
+    width: 96vw;
+    height: 96dvh;
+    border-radius: 20px;
+  }
+  dialog:has(.gPreview:not(.soon)) > section,
+  dialog:has(.gBook) > section {
+    padding: 14px;
+  }
+  dialog:has(.gPreview, .gBook) .close {
+    top: 10px;
+    right: 10px;
+  }
+  .gPreview:not(.soon) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .gPreview:not(.soon) .gAbout {
+    display: contents;
+  }
+  .gPreview:not(.soon) .gAbout .art {
+    position: absolute;
+    width: 54px;
+    border-radius: 13px;
+  }
+  .gPreview:not(.soon) .gAbout > div:not(.art) {
+    min-height: 54px;
+    padding: 0 48px 0 66px;
+    display: grid;
+    align-content: center;
+  }
+  .gPreview:not(.soon) .gAbout h2 {
+    font-size: 21px;
+    line-height: 1.2;
+  }
+  .gPreview:not(.soon) .gAbout p {
+    display: none;
+  }
+  .gPreview:not(.soon) .gAbout ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    font-size: 12.5px;
+  }
+  .gPreview:not(.soon) .gAbout li {
+    gap: 5px;
+  }
+  .gPreview:not(.soon) .gAbout .primary {
+    order: 3;
+    margin: 0 0 4px;
+    flex: none;
+  }
+  .gHow {
+    order: 2;
+    flex: 1;
+    height: auto;
+    padding: 0;
+    gap: 8px;
+  }
+  .guide {
+    gap: 9px;
+  }
+  .gText {
+    height: 122px;
+  }
+  .gText h3 {
+    font-size: 17px;
+    margin-bottom: 3px;
+  }
+  .gText p {
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .gBook {
+    gap: 9px;
+  }
+  .gBook h2 {
+    font-size: 21px;
+    min-height: 40px;
+  }
+  .gTabs {
+    gap: 4px;
+  }
+  .gTabs button {
+    min-height: 34px;
+    padding: 4px 9px;
+    font-size: 12.5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gStage,
+  .gStage * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.gLobby {
+  height: clamp(300px, calc(100dvh - 330px), 460px);
+  display: flex;
+  flex-direction: column;
+}
+.gLobby.short {
+  height: clamp(300px, calc(100dvh - 390px), 460px);
+}
+@media (max-width: 800px) {
+  .gLobby,
+  .gLobby.short {
+    height: 380px;
+  }
+}
+@media (max-width: 800px) and (max-height: 680px) {
+  .gPreview:not(.soon),
+  .gHow,
+  .guide,
+  .gBook {
+    gap: 6px;
+  }
+  dialog:has(.gPreview:not(.soon)) > section,
+  dialog:has(.gBook) > section {
+    padding: 10px;
+  }
+  .gText {
+    height: 114px;
+  }
+  .gText h3 {
+    font-size: 15px;
+  }
+  .gText p {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .gNav > button,
+  .gPreview .gAbout .primary {
+    min-height: 40px;
+    padding-block: 6px;
+  }
+  .gStage {
+    padding: 6px;
+    gap: 3cqh;
+    --w: clamp(18px, min(18cqh, 10cqw), 50px);
+  }
+  .gHow .gTabs button {
+    min-height: 30px;
+  }
+}
